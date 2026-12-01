@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="en" intName="English (US)" localName="English (US)" culture="en-US">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Not allowed</key>
+    <key alias="notFound">Not found</key>
+    <key alias="invalidPermission">Missing permission</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">This page is already locked by another user.</key>
+    <key alias="deniedLock">You don't have permission to edit this page, so you can't lock it.</key>
+    <key alias="contentNotFound">This page could not be found.</key>
+    <key alias="deniedUnlock">Only the user who locked this page, or a user with the Unlocker permission, can unlock it.</key>
+    <key alias="deniedBulkUnlock">Only users with the Unlocker permission can unlock several pages at once.</key>
+  </area>
+</language>

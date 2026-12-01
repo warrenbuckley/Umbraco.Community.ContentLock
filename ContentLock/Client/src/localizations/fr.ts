@@ -35,10 +35,10 @@ export default {
         listOfUsers: 'Utilisateurs en ligne',
         youLabel: 'Toi',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Contenu mis à jour',
+        modalContent: 'Cette page a été enregistrée par un autre utilisateur. Rechargez-la pour voir la dernière version.',
+        reload: 'Recharger',
     },
     actionCategories: {
         contentLock: "Content Lock"

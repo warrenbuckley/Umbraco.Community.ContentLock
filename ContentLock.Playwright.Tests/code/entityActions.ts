@@ -1,11 +1,7 @@
 import { Page, expect } from "@playwright/test";
 import { UiHelpers } from "@umbraco/playwright-testhelpers";
 
-/**
- * Closes the entity actions menu after an action, which Umbraco leaves open
- * (https://github.com/umbraco/Umbraco-CMS/issues/19761). Umbraco 17.8 closes it on Escape but no longer
- * when the actions button is clicked again; 17.3 does the opposite, so try Escape first, then the button.
- */
+// Umbraco leaves the menu open after an action (Umbraco-CMS#19761); 17.8 only closes it on Escape, 17.3 only on the actions button
 export async function closeEntityActionsMenu(page: Page, umbracoUi: UiHelpers, contentName: string) {
     // Any menu item of the open actions menu; the Content Lock ones re-render (Lock -> Unlock) right after an action
     const menuItem = page.locator('uui-menu-item[data-mark^="entity-action:"]').first();

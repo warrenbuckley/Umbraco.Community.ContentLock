@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="fr" intName="French (France)" localName="Français (France)" culture="fr-FR">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Non autorisé</key>
+    <key alias="notFound">Introuvable</key>
+    <key alias="invalidPermission">Autorisation manquante</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Cette page est déjà verrouillée par un autre utilisateur.</key>
+    <key alias="deniedLock">Vous n’avez pas l’autorisation de modifier cette page, vous ne pouvez donc pas la verrouiller.</key>
+    <key alias="contentNotFound">Cette page est introuvable.</key>
+    <key alias="deniedUnlock">Seul l’utilisateur qui a verrouillé cette page, ou un utilisateur disposant de l’autorisation Déverrouilleur, peut la déverrouiller.</key>
+    <key alias="deniedBulkUnlock">Seuls les utilisateurs disposant de l’autorisation Déverrouilleur peuvent déverrouiller plusieurs pages à la fois.</key>
+  </area>
+</language>

@@ -35,10 +35,10 @@ export default {
         listOfUsers: 'Çevrimiçi Kullanıcılar',
         youLabel: 'Sen',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'İçerik Güncellendi',
+        modalContent: 'Bu sayfa başka bir kullanıcı tarafından kaydedildi. En son sürümü görmek için sayfayı yeniden yükleyin.',
+        reload: 'Yeniden yükle',
     },
     actionCategories: {
         contentLock: "Content Lock"

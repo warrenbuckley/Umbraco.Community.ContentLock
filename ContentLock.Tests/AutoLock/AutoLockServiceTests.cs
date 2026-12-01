@@ -1,4 +1,5 @@
 using ContentLock.AutoLock;
+using ContentLock.Exceptions;
 using ContentLock.Interfaces;
 using ContentLock.Models.Backoffice;
 using ContentLock.Options;
@@ -9,6 +10,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services;
 using Xunit;
 
 namespace ContentLock.Tests.AutoLock;
@@ -22,19 +25,26 @@ public class AutoLockServiceTests
     private readonly IContentLockService _locks = Substitute.For<IContentLockService>();
     private readonly IAutoLockRepository _repo = Substitute.For<IAutoLockRepository>();
     private readonly IHubContext<ContentLockHub, IContentLockHubEvents> _hub = Substitute.For<IHubContext<ContentLockHub, IContentLockHubEvents>>();
+    private readonly IEntityService _entities = Substitute.For<IEntityService>();
     private static readonly DateTimeOffset FixedNow = new(2026, 10, 29, 12, 0, 0, TimeSpan.Zero);
     private readonly TimeProvider _time = Substitute.For<TimeProvider>();
     private readonly ContentLockOptions _options = new() { AutoLock = { Enable = true } };
 
     private static DateTime Now => FixedNow.UtcDateTime;
 
-    public AutoLockServiceTests() => _time.GetUtcNow().Returns(FixedNow);
+    public AutoLockServiceTests()
+    {
+        _time.GetUtcNow().Returns(FixedNow);
+        _entities.Exists(Arg.Any<Guid>(), UmbracoObjectTypes.Document).Returns(true);
+        _repo.TryInsertAutoLockAsync(default, default, default, default).ReturnsForAnyArgs(true);
+        _repo.HasAutoLockColumnsAsync().Returns(true);
+    }
 
     private AutoLockService CreateService()
     {
         var monitor = Substitute.For<IOptionsMonitor<ContentLockOptions>>();
         monitor.CurrentValue.Returns(_ => _options);
-        return new AutoLockService(_locks, _repo, _hub, monitor, _time, NullLogger<AutoLockService>.Instance);
+        return new AutoLockService(_locks, _repo, _hub, _entities, monitor, _time, NullLogger<AutoLockService>.Instance);
     }
 
     [Fact]
@@ -52,6 +62,72 @@ public class AutoLockServiceTests
             _repo.MarkAutoLockAsync(Content, Editor, "c1", Now);
             _hub.Clients.All.AddLockToClients(lockInfo);
         });
+    }
+
+    [Fact]
+    public async Task Acquire_InsertsTheAutoLockRowBeforeLocking()
+    {
+        _locks.GetLockInfoAsync(Content, Editor).Returns(new ContentLockStatus { IsLocked = false });
+
+        await CreateService().AcquireAsync(Content, Editor, "c1");
+
+        Received.InOrder(() =>
+        {
+            _repo.TryInsertAutoLockAsync(Content, Editor, "c1", Now);
+            _locks.LockContentAsync(Content, Editor);
+        });
+    }
+
+    [Fact]
+    public async Task Acquire_WhenAnotherAcquirerInsertedFirst_ReturnsFalseWithoutLockingOrBroadcasting()
+    {
+        _locks.GetLockInfoAsync(Content, Editor).Returns(new ContentLockStatus { IsLocked = false });
+        _repo.TryInsertAutoLockAsync(Content, Editor, "c1", Now).Returns(false);
+
+        (await CreateService().AcquireAsync(Content, Editor, "c1")).Should().BeFalse();
+
+        await _locks.DidNotReceiveWithAnyArgs().LockContentAsync(default, default);
+        await _hub.Clients.All.DidNotReceiveWithAnyArgs().AddLockToClients(default!);
+    }
+
+    [Fact]
+    public async Task Acquire_WhenAnotherUserLocksBetweenClaimAndLock_ReturnsFalseWithoutBroadcasting()
+    {
+        _locks.GetLockInfoAsync(Content, Editor).Returns(new ContentLockStatus { IsLocked = false });
+        _locks.LockContentAsync(Content, Editor).ThrowsAsync(new ContentAlreadyLockedException(Content));
+
+        (await CreateService().AcquireAsync(Content, Editor, "c1")).Should().BeFalse();
+
+        await _repo.DidNotReceiveWithAnyArgs().MarkAutoLockAsync(default, default, default, default);
+        await _hub.Clients.All.DidNotReceiveWithAnyArgs().AddLockToClients(default!);
+    }
+
+    [Fact]
+    public async Task Acquire_WhenKeyIsNotADocument_WritesNothing()
+    {
+        _entities.Exists(Content, UmbracoObjectTypes.Document).Returns(false);
+
+        (await CreateService().AcquireAsync(Content, Editor, "c1")).Should().BeFalse();
+
+        await _repo.DidNotReceiveWithAnyArgs().TryInsertAutoLockAsync(default, default, default, default);
+        await _locks.DidNotReceiveWithAnyArgs().LockContentAsync(default, default);
+    }
+
+    [Fact]
+    public async Task AutoLock_BeforeTheMigrationAddsItsColumns_DoesNothing()
+    {
+        _repo.HasAutoLockColumnsAsync().Returns(false);
+        _locks.GetLockInfoAsync(Content, Editor).Returns(new ContentLockStatus { IsLocked = false });
+        var service = CreateService();
+
+        (await service.AcquireAsync(Content, Editor, "c1")).Should().BeFalse();
+        (await service.HeartbeatAsync(Content, Editor, "c1")).Should().BeFalse();
+        (await service.ReleaseAsync(Content, Editor)).Should().BeFalse();
+        await service.ReleaseConnectionAsync("c1");
+        (await service.ReleaseInactiveAsync(TimeSpan.FromSeconds(300))).Should().Be(0);
+
+        _repo.ReceivedCalls().Should().OnlyContain(call => call.GetMethodInfo().Name == nameof(IAutoLockRepository.HasAutoLockColumnsAsync));
+        _locks.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
@@ -98,7 +174,6 @@ public class AutoLockServiceTests
         });
     }
 
-    // Covers a manual (re)lock, another server releasing first, and another user calling release
     [Fact]
     public async Task Release_WhenClaimLost_DoesNothing()
     {

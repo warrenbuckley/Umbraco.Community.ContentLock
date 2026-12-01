@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="cy" intName="Welsh (UK)" localName="Cymraeg (DU)" culture="cy-GB">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Heb ganiatâd</key>
+    <key alias="notFound">Heb ei ganfod</key>
+    <key alias="invalidPermission">Caniatâd ar goll</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Mae'r dudalen hon eisoes wedi'i chloi gan ddefnyddiwr arall.</key>
+    <key alias="deniedLock">Nid oes gennych ganiatâd i olygu'r dudalen hon, felly ni allwch ei chloi.</key>
+    <key alias="contentNotFound">Nid oedd modd dod o hyd i'r dudalen hon.</key>
+    <key alias="deniedUnlock">Dim ond y defnyddiwr a gloodd y dudalen hon, neu ddefnyddiwr sydd â'r caniatâd Unlocker, all ei datgloi.</key>
+    <key alias="deniedBulkUnlock">Dim ond defnyddwyr sydd â'r caniatâd Unlocker all ddatgloi sawl tudalen ar yr un pryd.</key>
+  </area>
+</language>

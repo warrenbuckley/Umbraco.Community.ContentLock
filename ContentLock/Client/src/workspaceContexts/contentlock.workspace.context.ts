@@ -32,12 +32,14 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
     #localize = new UmbLocalizationController(this);
 
     #handledReloadAt = Date.now();
+    #reloadPromptOpen = false;
 
 	constructor(host: UmbControllerHost) {
 		super(host, CONTENTLOCK_WORKSPACE_CONTEXT.toString());
 
         this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT, (signalRContext) => {
            this.#signalRContext = signalRContext;
+           this.checkContentLockState();
         });
 
         this.consumeContext(UMB_CURRENT_USER_CONTEXT, (currentUserCtx) => {
@@ -52,6 +54,8 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
             this.#docWorkspaceCtx = docWorkspaceCtx;
 
             this.#docWorkspaceCtx?.observe(observeMultiple([this.#docWorkspaceCtx?.unique, this.#docWorkspaceCtx?.variants]), ([unique, variants]) => {
+                // suggestReload replays its last event on every subscribe; only saves after this node was opened may prompt
+                if (unique !== this.#unique) this.#handledReloadAt = Date.now();
                 this.#unique = unique;
                 this.#variants = variants;
                 this.checkContentLockState();
@@ -65,37 +69,36 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
 
         if (this.#signalRContext) {
 
-            // Prompt to reload only when a released lock actually saved changes (and not for the editor who made them)
             this.observe(this.#signalRContext.suggestReload, (evt) => {
-                if (!evt || evt.at <= this.#handledReloadAt) return;
-                if (evt.contentKey !== this.#unique?.toString()) return;
-                if (evt.changedByKey?.toLowerCase() === this.#currentUserKey?.toLowerCase()) return;
-
+                if (!evt || evt.at <= this.#handledReloadAt || evt.contentKey !== this.#unique?.toString()) return;
                 this.#handledReloadAt = evt.at;
 
+                // Never the lock holder: a reload would discard their unsaved edits
+                if (this.#reloadPromptOpen || this.getIsLockedBySelf()) return;
+                if (evt.changedByKey?.toLowerCase() === this.#currentUserKey?.toLowerCase()) return;
+
+                this.#reloadPromptOpen = true;
                 umbOpenModal(this, UMB_CONFIRM_MODAL, {
                     data: {
-                        headline: this.#localize.term('contentUnlockedModal_modalHeader'),
-                        content: this.#localize.term('contentUnlockedModal_modalContent'),
+                        headline: this.#localize.term('contentUpdatedModal_modalHeader'),
+                        content: this.#localize.term('contentUpdatedModal_modalContent'),
                         color: 'positive',
-                        confirmLabel: this.#localize.term('contentUnlockedModal_reload'),
+                        confirmLabel: this.#localize.term('contentUpdatedModal_reload'),
                     }
                 })
-                .then(async () => { await this.#docWorkspaceCtx?.reload(); })
-                .catch(() => { });
+                .then(async () => {
+                    if (this.#unique?.toString() === evt.contentKey) await this.#docWorkspaceCtx?.reload();
+                })
+                .catch(() => { })
+                .finally(() => { this.#reloadPromptOpen = false; });
             }, 'contentLockSuggestReload');
 
-            // Observe the 3 states from the SignalR context
-            // isLocked: boolean - Is the item locked by anyone
-            // isLockedBySelf: boolean - Is the item locked by the current user
-            // lockInfo: object - Contains the lock info, including who locked it
             this.observe(observeMultiple([
                 this.#signalRContext.isNodeLocked(this.#unique.toString()),
                 this.#signalRContext.isNodeLockedByMe(this.#unique.toString(), this.#currentUserKey),
                 this.#signalRContext.getLock(this.#unique.toString())
             ]), ([isLocked, isLockedBySelf, lockInfo]) => {
 
-                // Set the observables
                 this.setIsLocked(isLocked);
                 this.setIsLockedBySelf(isLockedBySelf);
                 if (lockInfo) {
@@ -103,33 +106,29 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
                 }
 
                 if(isLocked && isLockedBySelf === false){
-                    // Page is locked by someone else - set the propertyWriteGuard
                     this.#docWorkspaceCtx?.propertyWriteGuard.addRule({
                         unique: `ContentLock-${this.#unique!.toString()}`,
                         permitted: false,
                         message: `This page is locked by ${lockInfo?.checkedOutBy}`
                     });
 
-                    // Set the read only state of the document for ALL culture & segment variant combinations
-                    // Even documents without a variant will have a default variant with the culture and segment set to null
+                    // Invariant documents also have one variant (culture and segment null), so this covers every document
                     const rules = this.#variants.map(variant => ({
                         unique: `${this.#unique!.toString()}-${variant.culture}`,
                         variantId: new UmbVariantId(variant.culture, variant.segment),
-                        permitted: true, // This seems really weird and backwards to me
+                        permitted: true, // For the read-only guard, permitted means the variant is read-only
                         message: `This page is locked by ${lockInfo?.checkedOutBy}`
                     }));
                     this.#docWorkspaceCtx?.readOnlyGuard.addRules(rules);
                 }
                 else {
-                    // Page is not locked or its locked by self - remove the readonly (propertyWriteGuard)
                     this.#docWorkspaceCtx?.propertyWriteGuard.removeRule(`ContentLock-${this.#unique!.toString()}`);
 
-                    // Same for the read only state of the document for ALL culture & segment variant combinations
                     const ruleKeys = this.#variants.map(variant => `${this.#unique!.toString()}-${variant.culture}`);
                     this.#docWorkspaceCtx?.readOnlyGuard.removeRules(ruleKeys);
                 }
 
-            });
+            }, 'contentLockLockState');
         }
     }
     
@@ -158,8 +157,6 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
 	}
 }
 
-// Declare a api export, so Extension Registry can initialize this class:
 export const api = ContentLockWorkspaceContext;
 
-// Declare a Context Token that other elements can use to request the WorkspaceContextCounter:
 export const CONTENTLOCK_WORKSPACE_CONTEXT = new UmbContextToken<ContentLockWorkspaceContext>('UmbWorkspaceContext', 'contentlock.workspacecontext');

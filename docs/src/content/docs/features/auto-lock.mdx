@@ -15,6 +15,8 @@ Auto Lock is available from **17.x** and is enabled via configuration — see [A
 
 ## Lifecycle
 
+These rules apply only to locks that Auto Lock sets. Manual locks (set with the **Lock** action) work differently, see [Manual locks](#manual-locks).
+
 | When | What happens |
 |---|---|
 | Editor changes any property value | The node is **auto-locked** for that editor |
@@ -27,12 +29,14 @@ While an editor keeps making changes, the lock stays held — a small "heartbeat
 
 ---
 
-## Coexistence with manual locking
+## Manual locks
 
-Auto Lock sits alongside the manual [Lock/Unlock actions](/features/content-locking/) — both can be used:
+Auto Lock works alongside the [Manual Lock/Unlock actions](/features/content-locking/). A lock set with the **Lock** action is not affected by any of the rules above:
 
-- A node already **manually locked** is never auto-locked over, and is **never auto-released** by the leave / disconnect / inactivity logic. Manual locks always require an explicit unlock.
-- Auto-locks and manual locks are distinguished in the database (an `IsAutoLock` flag), so automatic cleanup only ever affects auto-locks.
+- It stays until someone removes it with **Unlock**: the editor who set it, or a user with the *Unlocker* permission (also from the [dashboard](/features/dashboard/)).
+- Saving, publishing, leaving the node, closing the browser and being idle do **not** remove it. It is only removed automatically when the node is deleted or moved to the recycle bin.
+- Auto Lock never replaces it: editing a node that is already locked this way does not create an auto-lock.
+- The database tells the two kinds of lock apart (an `IsAutoLock` flag), so the automatic release rules above only ever remove auto-locks.
 
 ---
 

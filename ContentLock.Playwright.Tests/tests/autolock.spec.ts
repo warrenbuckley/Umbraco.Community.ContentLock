@@ -4,9 +4,7 @@ import { ConstantHelper } from '@umbraco/playwright-testhelpers';
 import { test } from '../code/base';
 import { closeEntityActionsMenu } from '../code/entityActions';
 
-// Auto Lock is enabled for the test site in ContentLock.Website/appsettings.json with short timings:
-// InactivityTimeoutSeconds 20, HeartbeatSeconds 5, InactivityCheckSeconds 5.
-const INACTIVITY_RELEASE_MS = 45_000; // timeout + check interval + margin
+const INACTIVITY_RELEASE_MS = 45_000; // test site appsettings: InactivityTimeoutSeconds 20 + InactivityCheckSeconds 5 + margin
 
 const warrenAuthFile = path.join(__dirname, '../playwright/.auth/user.json');
 const restrictedAuthFile = path.join(__dirname, '../playwright/.auth/restricted-user.json');
@@ -23,7 +21,6 @@ test.beforeEach(async ({ page, umbracoUi, umbracoApi }) => {
     await umbracoUi.content.goToSection(ConstantHelper.sections.content);
     await umbracoApi.resetContentLocks();
 
-    // Resolve the About node's key from its workspace URL
     await umbracoUi.content.clickCaretButtonForContentName('Home');
     await umbracoUi.content.goToContentWithName('About');
     await page.waitForURL(/\/workspace\/document\/edit\/[0-9a-f-]{36}/);

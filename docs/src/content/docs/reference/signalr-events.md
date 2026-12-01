@@ -69,8 +69,8 @@ When [Auto Lock](/features/auto-lock/) is enabled, the browser invokes these hub
 
 | Method | Purpose |
 |---|---|
-| `AcquireAutoLockAsync(contentKey)` | Acquire an auto-lock on first edit. Returns `false` when the node is already locked or Auto Lock is disabled. |
-| `AutoLockHeartbeatAsync(contentKey)` | Refresh the auto-lock's last activity (and connection) while the editor keeps changing the node. |
+| `AcquireAutoLockAsync(contentKey)` | Acquire an auto-lock on first edit. Returns `false` when Auto Lock is disabled, the user may not update the page, the key is not a document, the node is already locked, or another user locked it first. |
+| `AutoLockHeartbeatAsync(contentKey)` | Refresh the auto-lock's last activity (and connection) while the editor keeps changing the node. Returns whether the caller still holds the auto-lock. |
 | `ReleaseAutoLockAsync(contentKey)` | Release the auto-lock on save or when leaving the node. |
 
 The server also releases auto-locks on disconnect (in `OnDisconnectedAsync`, on the server that owned the connection) and after `InactivityTimeoutSeconds` without activity (a recurring background job on the scheduling-publisher server). Only auto-locks are affected — manual locks are left untouched.

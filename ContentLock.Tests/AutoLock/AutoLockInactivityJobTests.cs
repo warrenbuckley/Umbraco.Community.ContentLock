@@ -36,7 +36,6 @@ public class AutoLockInactivityJobTests
     public void Period_ComesFromOptions()
         => CreateJob(new ContentLockOptions { AutoLock = { InactivityCheckSeconds = 30 } }).Period.Should().Be(TimeSpan.FromSeconds(30));
 
-    // One server at a time: Umbraco elects the scheduling publisher in a load-balanced setup
     [Fact]
     public void RunsOnSingleOrSchedulingPublisherOnly()
         => CreateJob(new ContentLockOptions()).ServerRoles.Should().BeEquivalentTo([ServerRole.Single, ServerRole.SchedulingPublisher]);

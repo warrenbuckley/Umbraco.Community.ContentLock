@@ -8,10 +8,6 @@ using Umbraco.Cms.Core.Events;
 
 namespace ContentLock.AutoLock;
 
-/// <summary>
-/// Tells clients who removed a lock, so a user holding an auto-lock on it can be warned.
-/// Clients ignore events where they are the unlocker themselves (save, leave, inactivity, disconnect).
-/// </summary>
 public class AutoLockUnlockedNotificationHandler(IHubContext<ContentLockHub, IContentLockHubEvents> hubContext)
     : INotificationAsyncHandler<ContentUnlockedNotification>
 {

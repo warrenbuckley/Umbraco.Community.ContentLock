@@ -5,44 +5,25 @@ namespace ContentLock.Interfaces;
 
 public interface IContentLockHubEvents
 {
-    /// <summary>
-    /// When a user first connects to SignalR we send them out all the current locks
-    /// Further updates are done when another user performs a lock or unlock whilst connected
-    /// </summary>
+    /// <summary>Sent to a newly connected client with all current locks.</summary>
     public Task ReceiveLatestContentLocks(List<ContentLockOverviewItem> currentLocks);
 
-    /// <summary>
-    /// Fires when the server receives a lock request from a HTTP API call
-    /// And will notify ALL connected clients of the new lock
-    /// </summary>
+    /// <summary>Sent to all clients when a node is locked.</summary>
     public Task AddLockToClients(ContentLockOverviewItem lockItem);
 
-    /// <summary>
-    /// Removes a lock associated with a specific content item for a user.
-    /// </summary>
-    /// <param name="contentKey">Identifies the content item from which the lock will be removed.</param>
+    /// <summary>Sent to all clients when a single node is unlocked.</summary>
     public Task RemoveLockToClients(Guid contentKey);
 
-    /// <summary>
-    /// Removes one or more locks that comes from the bulk unlock dashboard
-    /// </summary>
-    /// <param name="contentKeys">Identifies the content items from which the locks will be removed.</param>
+    /// <summary>Sent to all clients when several nodes are unlocked at once (bulk unlock, delete, recycle bin).</summary>
     public Task RemoveLocksToClients(IEnumerable<Guid> contentKeys);
 
-    /// <summary>
-    /// Sent when a user explicitly unlocks a node, so a user holding an auto-lock on it can be warned who removed it.
-    /// </summary>
+    /// <summary>Sent on every unlock, before the removal event, naming the user who unlocked.</summary>
     public Task ReceiveLockUnlockedByUser(Guid contentKey, string unlockedByName, Guid unlockedByKey);
 
-    /// <summary>
-    /// Sent only when a released lock had actual saved changes, so other users viewing the node are prompted to reload.
-    /// </summary>
+    /// <summary>Sent when a locked node is saved; changedByKey is the user who saved it.</summary>
     public Task ReceiveSuggestReload(Guid contentKey, Guid changedByKey);
 
-    /// <summary>
-    /// This is used for E2E testing purposes only
-    /// Where the ResetContentLocksAsync method will call this to get clients to remove all locks
-    /// </summary>
+    /// <summary>E2E test cleanup only.</summary>
     public Task RemoveAllLocksToClients();
 
     public Task UserConnected(Guid? connectedUserKey);
@@ -55,41 +36,25 @@ public interface IContentLockHubEvents
 
     // ── WebRTC Calling ──────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Sent to a specific user when another user wants to start an audio call with them.
-    /// </summary>
+    /// <summary>Sent to a user when another user wants to start an audio call with them.</summary>
     public Task ReceiveCallOffer(Guid callerKey, string callerName, string sdpOffer);
 
-    /// <summary>
-    /// Sent back to the caller when the target user accepts the call.
-    /// Contains the SDP answer to complete the WebRTC handshake.
-    /// </summary>
+    /// <summary>Sent to the caller with the SDP answer when the target user accepts the call.</summary>
     public Task ReceiveCallAnswer(string sdpAnswer);
 
-    /// <summary>
-    /// Relays a WebRTC ICE candidate between peers during connection establishment.
-    /// </summary>
+    /// <summary>Relays a WebRTC ICE candidate between peers during connection establishment.</summary>
     public Task ReceiveIceCandidate(string candidate, string? sdpMid, int? sdpMLineIndex);
 
-    /// <summary>
-    /// Sent to the caller when the target user declines the incoming call.
-    /// </summary>
+    /// <summary>Sent to the caller when the target user declines the incoming call.</summary>
     public Task CallDeclined();
 
-    /// <summary>
-    /// Sent to the remaining party when the other user ends or drops the call.
-    /// </summary>
+    /// <summary>Sent to the remaining party when the other user ends or drops the call.</summary>
     public Task CallEnded();
 
-    /// <summary>
-    /// Sent to a caller when the user they are trying to call is already in another call.
-    /// </summary>
+    /// <summary>Sent to a caller when the user they are trying to call is already in another call.</summary>
     public Task CallBusy();
 
-    /// <summary>
-    /// Broadcast to all clients when the set of users currently in a call changes.
-    /// Used to update busy indicators in the online users modal.
-    /// </summary>
+    /// <summary>Sent to all clients when the set of users currently in a call changes.</summary>
     public Task ConnectedUsersInCallUpdated(Guid[] inCallUserKeys);
 
     /// <summary>Sent to the CALLER when the ring timeout expires without an answer.</summary>

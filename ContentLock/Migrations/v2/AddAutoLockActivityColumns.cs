@@ -23,14 +23,14 @@ public class AddAutoLockActivityColumns(IMigrationContext context) : AsyncMigrat
         {
             if (existingColumns.Contains(column) is false)
             {
-                AddColumn<ContentLocks>(ContentLocks.TableName, column);
+                AddColumn<AutoLockRow>(ContentLocks.TableName, column);
             }
         }
 
         // Auto-locks created before these columns existed get a full inactivity window instead of never expiring
         Database.Execute(Sql()
-            .Update<ContentLocks>(u => u.Set(x => x.AutoLockLastActivity, DateTime.UtcNow))
-            .Where<ContentLocks>(x => x.IsAutoLock == true && x.AutoLockLastActivity == null));
+            .Update<AutoLockRow>(u => u.Set(x => x.AutoLockLastActivity, DateTime.UtcNow))
+            .Where<AutoLockRow>(x => x.IsAutoLock == true && x.AutoLockLastActivity == null));
 
         return Task.CompletedTask;
     }

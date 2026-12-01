@@ -16,7 +16,6 @@ public class ContentLockMigrationPlanTests
         plan.FinalState.Should().Be("ContentLock.AddAutoLockActivityColumns");
     }
 
-    // Sites on the custom build TB.Umbraco.ContentLock 17.1.1-autolockv2 are stored at ContentLock.AddIsAutoLockColumn
     [Theory]
     [InlineData("ContentLock.AddUserPermissionToAdmins", "ContentLock.AddIsAutoLockColumn")]
     [InlineData("ContentLock.AddIsAutoLockColumn", "ContentLock.AddAutoLockActivityColumns")]

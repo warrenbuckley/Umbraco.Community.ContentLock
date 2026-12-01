@@ -57,6 +57,7 @@ Most settings are **reactive** — changes apply instantly without an applicatio
 | --- | --- | --- |
 | `AutoLock.Enable` | Automatically lock a node when an editor first changes it | `false` |
 | `AutoLock.InactivityTimeoutSeconds` | Seconds of inactivity before an auto-lock is released | `300` |
+| `AutoLock.HeartbeatSeconds` | How often the browser refreshes its auto-lock while editing; keep it below `InactivityTimeoutSeconds` | `60` |
 | `AutoLock.InactivityCheckSeconds` | How often inactive auto-locks are released | `15` |
 | `OnlineUsers.Enable` | Show the online users count in the backoffice header | `true` |
 | `OnlineUsers.Sounds.Enable` | Play audio when editors join or leave | `true` |

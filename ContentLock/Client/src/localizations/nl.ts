@@ -35,10 +35,10 @@ export default {
         listOfUsers: 'Online Gebruikers',
         youLabel: 'Jij',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Inhoud bijgewerkt',
+        modalContent: 'Deze pagina is door een andere gebruiker opgeslagen. Laad de pagina opnieuw om de nieuwste versie te zien.',
+        reload: 'Opnieuw laden',
     },
     actionCategories: {
         contentLock: "Content Lock"

@@ -35,9 +35,9 @@ export default {
         listOfUsers: 'Online Users',
         youLabel: 'You',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
+    contentUpdatedModal: {
+        modalHeader: 'Content Updated',
+        modalContent: 'This page was saved by another user. Reload to see the latest version.',
         reload: 'Reload',
     },
     actionCategories: {

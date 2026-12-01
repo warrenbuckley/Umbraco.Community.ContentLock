@@ -3,7 +3,6 @@ using Umbraco.Cms.Infrastructure.Migrations;
 
 namespace ContentLock.Migrations.v2;
 
-// ReSharper disable once ClassNeverInstantiated.Global
 public class AddIsAutoLockColumn(IMigrationContext context) : AsyncMigrationBase(context)
 {
     protected override Task MigrateAsync()
@@ -19,7 +18,7 @@ public class AddIsAutoLockColumn(IMigrationContext context) : AsyncMigrationBase
 
         if (hasColumn is false)
         {
-            AddColumn<ContentLocks>(ContentLocks.TableName, columnName);
+            AddColumn<AutoLockRow>(ContentLocks.TableName, columnName);
         }
 
         return Task.CompletedTask;

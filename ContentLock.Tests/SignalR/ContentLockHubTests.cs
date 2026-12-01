@@ -4,6 +4,7 @@ using ContentLock.Notifications;
 using ContentLock.Options;
 using ContentLock.SignalR;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -16,11 +17,6 @@ using Xunit;
 
 namespace ContentLock.Tests.SignalR;
 
-/// <summary>
-/// Unit tests for the notification-publishing helpers on <see cref="ContentLockHub"/>.
-/// These call the extracted `PublishXAsync` methods directly, so no SignalR
-/// HubCallerContext/ClaimsPrincipal setup is required.
-/// </summary>
 public class ContentLockHubTests
 {
     private static (
@@ -38,6 +34,7 @@ public class ContentLockHubTests
         var hub = new ContentLockHub(
             contentLockService,
             Substitute.For<IAutoLockService>(),
+            Substitute.For<IAuthorizationService>(),
             options,
             hubContext,
             eventAggregator,
@@ -200,8 +197,7 @@ public class ContentLockHubTests
         userService.GetAsync(callerKey).Returns((IUser?)null);
         userService.GetAsync(calleeKey).Returns((IUser?)null);
 
-        // Simulates the callee's connection being the one that calls EndCallAsync,
-        // so the (currentUserKey, peerUserKey) pair arrives as (calleeKey, callerKey).
+        // The callee ends the call, so the arguments arrive as (callee, caller)
         await hub.PublishCallEndedAsync(calleeKey, callerKey);
 
         await eventAggregator.Received(1).PublishAsync(

@@ -1,7 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { sortByDate } from './sortByDate.js';
 
-// Displayed dates are locale strings, so sorting must use the raw timestamps
 const dates: Record<string, string> = {
     june: '2026-06-08T20:59:46Z',
     october: '2026-10-29T11:00:43Z',

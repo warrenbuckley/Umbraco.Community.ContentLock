@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="da" intName="Danish (Denmark)" localName="Dansk (Danmark)" culture="da-DK">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Ikke tilladt</key>
+    <key alias="notFound">Ikke fundet</key>
+    <key alias="invalidPermission">Manglende rettighed</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Denne side er allerede låst af en anden bruger.</key>
+    <key alias="deniedLock">Du har ikke rettighed til at redigere denne side, så du kan ikke låse den.</key>
+    <key alias="contentNotFound">Denne side kunne ikke findes.</key>
+    <key alias="deniedUnlock">Kun brugeren, der har låst denne side, eller en bruger med Unlocker-rettigheden kan låse den op.</key>
+    <key alias="deniedBulkUnlock">Kun brugere med Unlocker-rettigheden kan låse flere sider op på én gang.</key>
+  </area>
+</language>

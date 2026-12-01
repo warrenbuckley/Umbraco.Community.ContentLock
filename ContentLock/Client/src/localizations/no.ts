@@ -35,10 +35,10 @@ export default {
         listOfUsers: 'Online brukere',
         youLabel: 'Du',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Innhold oppdatert',
+        modalContent: 'Denne siden ble lagret av en annen bruker. Last inn siden på nytt for å se den nyeste versjonen.',
+        reload: 'Last inn på nytt',
     },
     actionCategories: {
         contentLock: "Content Lock"

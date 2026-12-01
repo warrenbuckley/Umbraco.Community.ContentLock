@@ -59,15 +59,16 @@
 
 ### Backend (C#)
 
-- **`ContentLockService`** — Core service for lock/unlock/overview operations. Uses Umbraco's `IScopeProvider` / `NPoco` ORM to read/write the `ContentLocks` database table. Logs audit entries via `IAuditService`.
-- **`ContentLockApiController`** — Versioned Umbraco backoffice API (`/umbraco/api/contentlock/v1/`). Endpoints: `GET Lock/{key}`, `GET Unlock/{key}`, `POST BulkUnlock`. After each operation, broadcasts the change via SignalR to all connected clients.
-- **`ContentLockHub`** — SignalR hub (route: `/umbraco/ContentLockHub`). Tracks connected users with a `ConcurrentDictionary<Guid, ConcurrentHashSet<string>>` (one user can have multiple tabs/connections). On connect, sends the caller the current lock list, connected user list, and current options. Uses `IOptionsMonitor` to reactively push option changes to all clients.
+- **`ContentLockService`** — Core service for lock/unlock/overview operations. Uses Umbraco's `IScopeProvider` / `NPoco` ORM to read/write the original `ContentLocks` columns only (POCO `ContentLocks`), so it works before the Auto Lock migration has run. Locking checks the key is a document before writing, lets the primary key decide between concurrent lockers (the loser gets `ContentAlreadyLockedException`) and stores UTC dates. Logs audit entries via `IAuditService`.
+- **`ContentLockApiController`** — Versioned Umbraco backoffice API (`/umbraco/contentlock/api/v1/`). Endpoints: `GET Lock/{key}`, `GET Unlock/{key}`, `POST BulkUnlock`. Lock requires document update permission on that page (Umbraco's `ContentPermissionByResource` policy, start nodes included). After each operation, broadcasts the change via SignalR to all connected clients.
+- **`ContentLockHub`** — SignalR hub (route: `/umbraco/ContentLockHub`). Tracks connected users with a `ConcurrentDictionary<Guid, ConcurrentHashSet<string>>` (one user can have multiple tabs/connections). On connect, sends the caller the current lock list, connected user list, and current options. Option changes are pushed to all clients by `ContentLockOptionsBroadcaster` (a hosted service with one `IOptionsMonitor.OnChange` subscription).
 - **`IsLockedFlagProvider`** — Implements `IFlagProvider` to attach a `Umbraco.ContentLock.Locked` flag to `DocumentTreeItemResponseModel`, `DocumentCollectionResponseModel`, and `DocumentItemResponseModel`. Used by the frontend to show visual lock indicators.
 - **Notification Handlers** — `ContentDeletingNotificationHandler` and `ContentMovingToRecycleBinHandler` auto-unlock items when they are deleted or moved to the recycle bin (cancels the operation if a different user tries to delete a locked item). `ContentSavedNotificationHandler` broadcasts `ReceiveSuggestReload` when a locked node is saved, so other users viewing it are prompted to reload.
-- **Auto Lock (`AutoLock/`)** — Built on the `ContentLockedNotification` / `ContentUnlockedNotification` events; does not change `ContentLockService`, its interface or the controller. All state lives on the `ContentLocks` row (`IsAutoLock`, `AutoLockConnectionId`, `AutoLockLastActivity`), so it is restart- and load-balancing-safe.
+- **Auto Lock (`AutoLock/`)** — Locks and unlocks through `IContentLockService` and its `ContentLockedNotification` / `ContentUnlockedNotification` events. All state lives on the `ContentLocks` row (`IsAutoLock`, `AutoLockConnectionId`, `AutoLockLastActivity`, mapped only by the `AutoLockRow` POCO), so it is restart- and load-balancing-safe. Until the package migration has added those columns, Auto Lock does nothing (one Warning) while manual locking keeps working; it switches on when `MigrationPlansExecutedNotification` reports the ContentLock plan (other load-balanced servers re-check every minute).
   - `AutoLockService` — acquire / heartbeat / release through `IContentLockService`; a release first claims the row atomically (`IsAutoLock 1 → 0`), so manual locks are never released and two servers never release the same lock.
   - `ContentLockHub` — hub methods `AcquireAutoLockAsync` / `AutoLockHeartbeatAsync` / `ReleaseAutoLockAsync` delegate to `IAutoLockService`; `OnDisconnectedAsync` releases the closed connection's auto-locks.
   - `AutoLockInactivityJob` — `IRecurringBackgroundJob` on its own timer (scheduling-publisher server only) that releases inactive auto-locks every `InactivityCheckSeconds`.
+  - `AutoLockLockedNotificationHandler` — a manual (re)lock of your own auto-lock turns it into a manual lock.
   - `AutoLockUnlockedNotificationHandler` — sends `ReceiveLockUnlockedByUser` on every unlock so an auto-lock holder can be warned.
 - **`ContentLockMigrationPlan`** — `PackageMigrationPlan`: create the DB table, add the `ContentLock.Unlocker` permission to the Administrators user group, add `IsAutoLock` (state `ContentLock.AddIsAutoLockColumn`, identical to the pre-notifications fork build so those sites upgrade cleanly), then `AutoLockConnectionId` / `AutoLockLastActivity`.
 - **`ContentLockOptions`** — Bound to the `ContentLock` appsettings section. Supports reactive updates via `IOptionsMonitor`.
@@ -78,7 +79,7 @@ All frontend extensions are registered as Umbraco extension manifests (loaded fr
 
 - **Entry point** — On init, appends a `CanShowCommonActions` condition to core Umbraco actions (SaveAndPublish, Save, Publish, Unpublish, RecycleBin.Trash, Rollback, MoveTo, Delete, DuplicateTo) so they are hidden when a node is locked by someone else.
 - **`ContentLockSignalrContext`** — Global Umbraco context that manages the SignalR connection. Maintains observable state for `contentLocks`, `connectedUserKeys`, and `contentLockOptions`. All UI components observe from this context.
-- **Auto Lock workspace context** (`autoLock/`) — Per-document workspace context (opt-in via `AutoLock.Enable`). Observes the document workspace's `data` + `getHasUnpersistedChanges()` to acquire on first edit, sends a throttled heartbeat while editing, releases on save/leave, and shows a notification (naming the user) when another user removes the lock.
+- **Auto Lock workspace context** (`autoLock/`) — Per-document workspace context (opt-in via `AutoLock.Enable`). Observes the document workspace's `data` and compares it with the persisted data (not `getHasUnpersistedChanges()`, which logs to the console) to acquire on first edit, sends a throttled heartbeat while editing, releases on save/leave, and shows a notification (naming the user) when another user removes the lock.
 - **Conditions** — `ShowLock`, `ShowUnlock`, `ShowLockedStatus`, `ShowPreview`, `EnableOnlineUsers`, `CanShowCommonActions`
 - **Dashboard** — Shows a table of all locked nodes with bulk unlock capability.
 - **Header App** — Shows the number of other online backoffice users; clicking opens a modal listing them. Only shown when `OnlineUsers.Enable` is true.
@@ -205,6 +206,8 @@ This permission is automatically added to the **Administrators** user group on f
 ## i18n
 
 Translations live in `ContentLock/Client/src/localizations/`. The English file (`en.ts`) is the source of truth. When adding new UI strings, update all language files. See `src/localizations/readme.md` for the full key reference table.
+
+Server-side texts (ProblemDetails titles/details from the API) live in `ContentLock/Client/public/lang/*.xml`, named by Umbraco culture (`da`, `nb`, not `dk`, `no`).
 
 ## E2E Tests
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="tr" intName="Turkish (Türkiye)" localName="Türkçe (Türkiye)" culture="tr-TR">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">İzin verilmedi</key>
+    <key alias="notFound">Bulunamadı</key>
+    <key alias="invalidPermission">Eksik yetki</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Bu sayfa zaten başka bir kullanıcı tarafından kilitlendi.</key>
+    <key alias="deniedLock">Bu sayfayı düzenleme yetkiniz olmadığı için sayfayı kilitleyemezsiniz.</key>
+    <key alias="contentNotFound">Bu sayfa bulunamadı.</key>
+    <key alias="deniedUnlock">Bu sayfanın kilidini yalnızca sayfayı kilitleyen kullanıcı veya Kilit Açıcı yetkisine sahip bir kullanıcı açabilir.</key>
+    <key alias="deniedBulkUnlock">Birden fazla sayfanın kilidini aynı anda yalnızca Kilit Açıcı yetkisine sahip kullanıcılar açabilir.</key>
+  </area>
+</language>

@@ -8,10 +8,6 @@ using Umbraco.Cms.Infrastructure.BackgroundJobs;
 
 namespace ContentLock.AutoLock;
 
-/// <summary>
-/// Releases inactive auto-locks on its own timer, so a slow or hung Umbraco job cannot delay it.
-/// In a load-balanced setup it runs on the elected scheduling publisher only.
-/// </summary>
 public class AutoLockInactivityJob : IRecurringBackgroundJob
 {
     private readonly IServiceScopeFactory _scopeFactory;

@@ -1,44 +1,41 @@
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { UmbConditionConfigBase, UmbConditionControllerArguments, UmbExtensionCondition } from "@umbraco-cms/backoffice/extension-api";
 import { UmbConditionBase } from '@umbraco-cms/backoffice/extension-registry';
-import { CONTENTLOCK_SIGNALR_CONTEXT } from '../globalContexts/contentlock.signalr.context';
-import { UMB_ENTITY_CONTEXT, UmbEntityUnique } from '@umbraco-cms/backoffice/entity';
- 
+import { UMB_ENTITY_CONTEXT, UmbEntityContext } from '@umbraco-cms/backoffice/entity';
+import { filter, switchMap } from '@umbraco-cms/backoffice/external/rxjs';
+import ContentLockSignalrContext, { CONTENTLOCK_SIGNALR_CONTEXT } from '../globalContexts/contentlock.signalr.context';
+
 export default class ShowLockCondition extends UmbConditionBase<UmbConditionConfigBase> implements UmbExtensionCondition
 {
-    #unique?: UmbEntityUnique;
+    #entityCtx?: UmbEntityContext;
+    #signalRCtx?: ContentLockSignalrContext;
 
     constructor(host: UmbControllerHost, args: UmbConditionControllerArguments<UmbConditionConfigBase>) {
         super(host, args);
 
-        this.consumeContext(UMB_ENTITY_CONTEXT,(entityCtx) => {
-            this.observe(entityCtx?.unique, (unique) => {
-                this.#unique = unique;
-            });
+        this.consumeContext(UMB_ENTITY_CONTEXT, (entityCtx) => {
+            this.#entityCtx = entityCtx;
+            this.#observeLockState();
         });
 
-        this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT , (signalRCtx) => {
-            if (!signalRCtx) {
-                console.warn('SignalR context is not available.');
-                return;
-            }
-
-            if(!this.#unique) {
-                console.warn('Entity unique is not available.');
-                return;
-            }
-            
-            this.observe(signalRCtx.isNodeLocked(this.#unique?.toString()) , (isNodeLocked) => {
-                if(isNodeLocked){
-                    // Node is already locked - hide the lock action
-                    this.permitted = false;
-                }
-                else {
-                    // Otherwise we show it
-                    this.permitted = true;
-                }
-            });
+        this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT, (signalRCtx) => {
+            this.#signalRCtx = signalRCtx;
+            this.#observeLockState();
         });
+    }
+
+    #observeLockState() {
+        const signalRCtx = this.#signalRCtx;
+        if (!this.#entityCtx || !signalRCtx) return;
+
+        this.observe(
+            this.#entityCtx.unique.pipe(
+                filter((unique) => !!unique),
+                switchMap((unique) => signalRCtx.isNodeLocked(unique!.toString()))
+            ),
+            (isNodeLocked) => { this.permitted = !isNodeLocked; },
+            'contentLockShowLockObserver'
+        );
     }
 }
 

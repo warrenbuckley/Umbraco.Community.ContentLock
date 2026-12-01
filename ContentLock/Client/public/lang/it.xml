@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="it" intName="Italian (Italy)" localName="Italiano (Italia)" culture="it-IT">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Non consentito</key>
+    <key alias="notFound">Non trovato</key>
+    <key alias="invalidPermission">Autorizzazione mancante</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Questa pagina è già bloccata da un altro utente.</key>
+    <key alias="deniedLock">Non hai l'autorizzazione per modificare questa pagina, quindi non puoi bloccarla.</key>
+    <key alias="contentNotFound">Impossibile trovare questa pagina.</key>
+    <key alias="deniedUnlock">Solo l'utente che ha bloccato questa pagina, o un utente con l'autorizzazione Unlocker, può sbloccarla.</key>
+    <key alias="deniedBulkUnlock">Solo gli utenti con l'autorizzazione Unlocker possono sbloccare più pagine contemporaneamente.</key>
+  </area>
+</language>

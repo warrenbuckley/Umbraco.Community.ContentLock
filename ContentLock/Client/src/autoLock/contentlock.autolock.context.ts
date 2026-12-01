@@ -5,6 +5,7 @@ import { UMB_DOCUMENT_WORKSPACE_CONTEXT, UmbDocumentWorkspaceContext } from '@um
 import { UMB_CURRENT_USER_CONTEXT } from '@umbraco-cms/backoffice/current-user';
 import { UMB_NOTIFICATION_CONTEXT, UmbNotificationContext } from '@umbraco-cms/backoffice/notification';
 import { UmbLocalizationController } from '@umbraco-cms/backoffice/localization-api';
+import { jsonStringComparison } from '@umbraco-cms/backoffice/observable-api';
 import ContentLockSignalrContext, { CONTENTLOCK_SIGNALR_CONTEXT } from '../globalContexts/contentlock.signalr.context';
 
 export class ContentLockAutoLockContext extends UmbContextBase {
@@ -15,12 +16,15 @@ export class ContentLockAutoLockContext extends UmbContextBase {
     #localize = new UmbLocalizationController(this);
 
     #enabled = false;
-    #heartbeatThrottleMs = 60000;
+    #heartbeatMs = 60000;
     #lastHeartbeat = 0;
+    #heartbeatTimer?: number;
     #unique?: string;
     #currentUserKey?: string;
     #isNodeLocked = false;
-    #holdsAutoLock = false;
+    #claim?: { key: string; since: number };
+    #lostClaimKey?: string;
+    #checkedPersisted?: unknown;
 
     constructor(host: UmbControllerHost) {
         super(host, CONTENTLOCK_AUTOLOCK_CONTEXT.toString());
@@ -43,10 +47,12 @@ export class ContentLockAutoLockContext extends UmbContextBase {
             }, 'contentLockAutoLockEnabled');
 
             this.observe(signalRContext?.AutoLockHeartbeatSeconds, (seconds) => {
-                this.#heartbeatThrottleMs = Math.max(5, seconds ?? 60) * 1000;
+                this.#heartbeatMs = Math.max(5, seconds ?? 60) * 1000;
             }, 'contentLockAutoLockHeartbeat');
 
             this.observe(signalRContext?.lockUnlockedByUser, (evt) => this.#onUnlockedByOther(evt), 'contentLockAutoLockUnlockedByOther');
+
+            this.#observeLockState();
         });
 
         this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, (docWorkspaceCtx) => {
@@ -56,10 +62,7 @@ export class ContentLockAutoLockContext extends UmbContextBase {
                 const next = unique ?? undefined;
                 if (next === this.#unique) return;
 
-                if (this.#holdsAutoLock && this.#unique) {
-                    this.#release(this.#unique);
-                }
-
+                this.#release();
                 this.#unique = next;
                 this.#observeLockState();
             }, 'contentLockAutoLockUnique');
@@ -69,22 +72,25 @@ export class ContentLockAutoLockContext extends UmbContextBase {
     }
 
     #observeLockState() {
-        if (!this.#signalRContext || !this.#unique) return;
-        this.observe(this.#signalRContext.isNodeLocked(this.#unique), (isLocked) => {
-            this.#isNodeLocked = isLocked;
-            if (!isLocked) {
-                // Lock removed elsewhere — drop our claim so a later edit re-acquires
-                this.#holdsAutoLock = false;
+        const key = this.#unique;
+        this.#isNodeLocked = false;
+        this.observe(key ? this.#signalRContext?.isNodeLocked(key) : undefined, (isLocked) => {
+            const wasLocked = this.#isNodeLocked;
+            this.#isNodeLocked = isLocked ?? false;
+            // Only a real unlock drops the claim, not the replayed initial value when re-observing during an acquire
+            if (wasLocked && !this.#isNodeLocked && this.#claim?.key === key) {
+                this.#dropClaim();
             }
         }, 'contentLockAutoLockIsLocked');
     }
 
-    #onUnlockedByOther(evt?: { contentKey: string; unlockedByName: string; unlockedByKey: string }) {
-        if (!evt || !this.#holdsAutoLock) return;
-        if (evt.contentKey !== this.#unique) return;
+    #onUnlockedByOther(evt?: { contentKey: string; unlockedByName: string; unlockedByKey: string; at: number }) {
+        const claim = this.#claim;
+        // The state replays its last event on every (re)subscribe, which may predate this claim
+        if (!evt || !claim || evt.contentKey !== claim.key || evt.at < claim.since) return;
         if (evt.unlockedByKey?.toLowerCase() === this.#currentUserKey?.toLowerCase()) return;
 
-        this.#holdsAutoLock = false;
+        this.#dropClaim();
         this.#notificationCtx?.peek('warning', {
             data: {
                 headline: this.#localize.term('contentLockNotification_unlockedByOtherHeader'),
@@ -94,62 +100,91 @@ export class ContentLockAutoLockContext extends UmbContextBase {
     }
 
     #evaluate() {
-        if (!this.#enabled || !this.#unique) return;
-        if (this.#docWorkspaceCtx?.getIsNew()) return;
+        const docWorkspaceCtx = this.#docWorkspaceCtx;
+        if (!docWorkspaceCtx || !this.#unique || docWorkspaceCtx.getIsNew()) return;
 
-        const dirty = this.#docWorkspaceCtx?.getHasUnpersistedChanges() ?? false;
-
-        if (dirty) {
-            if (!this.#holdsAutoLock && !this.#isNodeLocked) {
-                this.#acquire();
-            } else if (this.#holdsAutoLock) {
-                this.#heartbeat();
+        if (this.#claim) {
+            // Only a discard (current === persisted) or a save/reload (persisted replaced) can make it clean; a manual revert is caught at the next heartbeat
+            const persisted = docWorkspaceCtx.getPersistedData();
+            if (docWorkspaceCtx.getData() === persisted || (persisted !== this.#checkedPersisted && !this.#isDirty())) {
+                this.#release();
+            } else {
+                this.#scheduleHeartbeat();
             }
-        } else if (this.#holdsAutoLock) {
+        } else if (this.#enabled && (!this.#isNodeLocked || this.#lostClaimKey === this.#unique) && this.#isDirty()) {
+            this.#lostClaimKey = undefined;
+            this.#acquire(this.#unique);
+        }
+    }
+
+    // Not getHasUnpersistedChanges(): it also console.warns both documents whenever they differ
+    #isDirty() {
+        this.#checkedPersisted = this.#docWorkspaceCtx?.getPersistedData();
+        return !jsonStringComparison(this.#checkedPersisted, this.#docWorkspaceCtx?.getData());
+    }
+
+    async #acquire(key: string) {
+        const connection = this.#signalRContext?.signalrConnection;
+        if (!connection) return;
+
+        const claim = this.#claim = { key, since: Date.now() };
+        this.#lastHeartbeat = claim.since;
+        const acquired = await connection.invoke<boolean>('AcquireAutoLockAsync', key).catch(() => false);
+
+        if (claim === this.#claim) {
+            if (!acquired) this.#dropClaim();
+        } else if (acquired && this.#claim?.key !== key) {
+            // Released or left while acquiring: don't keep a lock nobody tracks; a newer claim on the same key keeps it
+            this.#invokeRelease(key);
+        }
+    }
+
+    #scheduleHeartbeat() {
+        if (this.#heartbeatTimer !== undefined) return;
+        const delay = Math.max(0, this.#lastHeartbeat + this.#heartbeatMs - Date.now());
+        this.#heartbeatTimer = window.setTimeout(() => this.#heartbeat(), delay);
+    }
+
+    async #heartbeat() {
+        this.#heartbeatTimer = undefined;
+        const claim = this.#claim;
+        if (!claim) return;
+
+        if (!this.#isDirty()) {
             this.#release();
+            return;
         }
-    }
 
-    async #acquire() {
-        const connection = this.#signalRContext?.signalrConnection;
-        if (!connection || !this.#unique) return;
-
-        this.#holdsAutoLock = true;
         this.#lastHeartbeat = Date.now();
-        try {
-            // The server refuses when the node was locked meanwhile or the feature is off
-            this.#holdsAutoLock = await connection.invoke<boolean>('AcquireAutoLockAsync', this.#unique);
-        } catch {
-            this.#holdsAutoLock = false;
+        const held = await this.#signalRContext?.signalrConnection?.invoke<boolean>('AutoLockHeartbeatAsync', claim.key).catch(() => true);
+        if (held === false && claim === this.#claim) {
+            // The local lock list may have missed the unlock, so the next edit lets the server decide once
+            this.#dropClaim();
+            this.#lostClaimKey = claim.key;
         }
     }
 
-    #heartbeat() {
-        const now = Date.now();
-        if (now - this.#lastHeartbeat < this.#heartbeatThrottleMs) return;
-        this.#lastHeartbeat = now;
+    #release() {
+        const claim = this.#claim;
+        if (!claim) return;
 
-        const connection = this.#signalRContext?.signalrConnection;
-        if (connection && this.#unique) {
-            connection.invoke('AutoLockHeartbeatAsync', this.#unique).catch(() => { });
-        }
+        this.#dropClaim();
+        this.#invokeRelease(claim.key);
     }
 
-    async #release(unique = this.#unique) {
-        if (!this.#holdsAutoLock) return;
-        this.#holdsAutoLock = false;
+    #dropClaim() {
+        this.#claim = undefined;
+        window.clearTimeout(this.#heartbeatTimer);
+        this.#heartbeatTimer = undefined;
+    }
 
-        const connection = this.#signalRContext?.signalrConnection;
-        if (!connection || !unique) return;
-        try {
-            await connection.invoke('ReleaseAutoLockAsync', unique);
-        } catch {
-            // Server-side disconnect cleanup / inactivity timeout releases it if this call fails
-        }
+    #invokeRelease(key: string) {
+        // If this fails the server still releases it on disconnect or after the inactivity timeout
+        this.#signalRContext?.signalrConnection?.invoke('ReleaseAutoLockAsync', key).catch(() => { });
     }
 
     override destroy(): void {
-        this.#release(this.#unique);
+        this.#release();
         super.destroy();
     }
 }

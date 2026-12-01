@@ -66,9 +66,9 @@ export default {
         listOfUsers: 'Online Users',
         youLabel: 'You',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
+    contentUpdatedModal: {
+        modalHeader: 'Content Updated',
+        modalContent: 'This page was saved by another user. Reload to see the latest version.',
         reload: 'Reload',
     },
     actionCategories: {
@@ -158,14 +158,14 @@ Online users modal.
 | `listOfUsers` | `Online Users` |
 | `youLabel` | `You` |
 
-### `contentUnlockedModal`
+### `contentUpdatedModal`
 
-Modal shown when a lock is released while you're viewing the node.
+Modal shown to other users viewing a locked node when it is saved.
 
 | Key | English Value |
 |---|---|
-| `modalHeader` | `Content Unlocked` |
-| `modalContent` | `The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version` |
+| `modalHeader` | `Content Updated` |
+| `modalContent` | `This page was saved by another user. Reload to see the latest version.` |
 | `reload` | `Reload` |
 
 ### `actionCategories`
