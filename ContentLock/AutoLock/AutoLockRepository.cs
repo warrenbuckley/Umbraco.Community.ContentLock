@@ -1,8 +1,10 @@
 using System.Data.Common;
 
 using ContentLock.Models.Database;
+using ContentLock.Options;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 using NPoco;
 
@@ -12,41 +14,60 @@ using Umbraco.Extensions;
 
 namespace ContentLock.AutoLock;
 
-public class AutoLockRepository(IScopeProvider scopeProvider, TimeProvider timeProvider, ILogger<AutoLockRepository> logger) : IAutoLockRepository
+public class AutoLockRepository(IScopeProvider scopeProvider, TimeProvider timeProvider, IOptionsMonitor<ContentLockOptions> options, ILogger<AutoLockRepository> logger) : IAutoLockRepository
 {
     private static readonly string[] AutoLockColumns = ["IsAutoLock", "AutoLockConnectionId", "AutoLockLastActivity"];
-    private bool _hasAutoLockColumns;
+    private readonly SemaphoreSlim _check = new(1, 1);
+    private volatile bool _hasAutoLockColumns;
     private bool _warned;
     private DateTimeOffset _recheckAt = DateTimeOffset.MinValue;
+    private int _recheckRequests;
+    private int _checkedRequests;
 
-    public Task<bool> HasAutoLockColumnsAsync()
+    public async Task<bool> HasAutoLockColumnsAsync()
     {
-        if (_hasAutoLockColumns || timeProvider.GetUtcNow() < _recheckAt)
+        if (_hasAutoLockColumns)
         {
-            return Task.FromResult(_hasAutoLockColumns);
+            return true;
         }
 
-        using var scope = scopeProvider.CreateScope(autoComplete: true);
-        var columns = scope.SqlContext.SqlSyntax.GetColumnsInSchema(scope.Database)
-            .Where(column => string.Equals(column.TableName, ContentLocks.TableName, StringComparison.OrdinalIgnoreCase))
-            .Select(column => column.ColumnName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _hasAutoLockColumns = AutoLockColumns.All(columns.Contains);
-
-        if (_hasAutoLockColumns is false)
+        await _check.WaitAsync();
+        try
         {
-            _recheckAt = timeProvider.GetUtcNow().AddMinutes(1);
-            if (_warned is false)
+            var requests = Volatile.Read(ref _recheckRequests);
+            if (_hasAutoLockColumns || (requests == _checkedRequests && timeProvider.GetUtcNow() < _recheckAt))
             {
-                _warned = true;
-                logger.LogWarning("Auto Lock is off until the pending Umbraco.Community.ContentLock package migration has run");
+                return _hasAutoLockColumns;
             }
-        }
 
-        return Task.FromResult(_hasAutoLockColumns);
+            using var scope = scopeProvider.CreateScope(autoComplete: true);
+            var columns = scope.SqlContext.SqlSyntax.GetColumnsInSchema(scope.Database)
+                .Where(column => string.Equals(column.TableName, ContentLocks.TableName, StringComparison.OrdinalIgnoreCase))
+                .Select(column => column.ColumnName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _hasAutoLockColumns = AutoLockColumns.All(columns.Contains);
+
+            if (_hasAutoLockColumns is false)
+            {
+                _checkedRequests = requests;
+                _recheckAt = timeProvider.GetUtcNow().AddMinutes(1);
+                if (_warned is false && options.CurrentValue.AutoLock.Enable)
+                {
+                    _warned = true;
+                    logger.LogWarning("Auto Lock is off until the pending Umbraco.Community.ContentLock package migration has run");
+                }
+            }
+
+            return _hasAutoLockColumns;
+        }
+        finally
+        {
+            _check.Release();
+        }
     }
 
-    public void RecheckAutoLockColumns() => _recheckAt = DateTimeOffset.MinValue;
+    // A counter, not a flag: a check already in flight must not swallow a recheck request
+    public void RecheckAutoLockColumns() => Interlocked.Increment(ref _recheckRequests);
 
     public async Task<bool> TryInsertAutoLockAsync(Guid contentKey, Guid userKey, string? connectionId, DateTime utcNow)
     {

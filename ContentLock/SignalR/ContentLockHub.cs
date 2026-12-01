@@ -331,7 +331,6 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     // ── Auto Lock Hub Methods (client → server) ───────────────────────────
 
-    /// <summary>Returns false when Auto Lock is disabled, the user may not update the page, it is not a document or it is already locked.</summary>
     [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
     public async Task<bool> AcquireAutoLockAsync(Guid contentKey)
     {
@@ -347,7 +346,6 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         return await _autoLockService.AcquireAsync(contentKey, currentUserKey.Value, this.Context.ConnectionId);
     }
 
-    /// <summary>Returns whether the caller still holds the auto-lock.</summary>
     [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
     public async Task<bool> AutoLockHeartbeatAsync(Guid contentKey)
     {

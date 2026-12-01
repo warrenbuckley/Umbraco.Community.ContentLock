@@ -12,7 +12,6 @@ public interface IAutoLockRepository
 
     Task MarkAutoLockAsync(Guid contentKey, Guid userKey, string? connectionId, DateTime utcNow);
 
-    /// <returns>True when the user still holds the auto-lock.</returns>
     Task<bool> TouchAsync(Guid contentKey, Guid userKey, string? connectionId, DateTime utcNow);
 
     /// <summary>Atomically turns the auto-lock into a plain lock; only the caller that succeeds may unlock it.</summary>

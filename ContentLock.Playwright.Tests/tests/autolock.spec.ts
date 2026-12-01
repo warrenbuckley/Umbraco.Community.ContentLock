@@ -53,7 +53,6 @@ async function editSubtitle(page: Page) {
 }
 
 test.describe('Auto Lock', () => {
-    // Each test drives two backoffice sessions
     test.describe.configure({ timeout: 90_000 });
 
     test('editing a node auto-locks it and makes it read-only for other users', async ({ page, browser }) => {

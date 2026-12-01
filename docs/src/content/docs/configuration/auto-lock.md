@@ -60,7 +60,7 @@ How often the editor's browser refreshes its auto-lock while editing, keeping it
 
 **Type:** `int` | **Default:** `15` | **Reactive:** ✅ Yes
 
-How often the server checks for and releases inactive auto-locks. An idle lock is therefore released between `InactivityTimeoutSeconds` and `InactivityTimeoutSeconds + InactivityCheckSeconds` after the last change. The check runs as a recurring background job on its own timer; in a load-balanced setup only the elected scheduling-publisher server runs it.
+How often the server checks for and releases inactive auto-locks. The browser's last heartbeat can arrive up to `HeartbeatSeconds` after the last change, so an idle lock is released between `InactivityTimeoutSeconds` and `InactivityTimeoutSeconds + HeartbeatSeconds + InactivityCheckSeconds` after the last change (300–375 seconds with the defaults). The check runs as a recurring background job on its own timer; in a load-balanced setup only the elected scheduling-publisher server runs it.
 
 ---
 
