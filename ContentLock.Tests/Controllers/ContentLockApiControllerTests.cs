@@ -23,6 +23,11 @@ using Umbraco.Cms.Web.Common.Authorization;
 
 namespace ContentLock.Tests.Controllers;
 
+/// <summary>
+/// Unit tests for <see cref="ContentLockApiController"/>.
+/// These tests validate authorization logic, permission checks, and SignalR broadcast calls
+/// without spinning up a full ASP.NET Core host.
+/// </summary>
 public class ContentLockApiControllerTests
 {
     // ──────────────────────────────────────────────────────────────────────────
@@ -46,6 +51,7 @@ public class ContentLockApiControllerTests
         if (localizedTextService is null)
         {
             localizedTextService = Substitute.For<ILocalizedTextService>();
+            // Return a non-null string for any Localize call so ProblemDetailsBuilder doesn't receive nulls
             localizedTextService
                 .Localize(default, default, default, default)
                 .ReturnsForAnyArgs(call => $"{call.ArgAt<string?>(0)}.{call.ArgAt<string?>(1)}");
@@ -72,6 +78,7 @@ public class ContentLockApiControllerTests
         return (controller, contentLockService, hubAllClients, accessor);
     }
 
+    /// <summary>Creates an <see cref="IUser"/> mock with the given key and optional groups.</summary>
     private static IUser CreateUser(Guid userKey, bool hasUnlockerPermission = false)
     {
         var user = Substitute.For<IUser>();
@@ -131,11 +138,13 @@ public class ContentLockApiControllerTests
     [Fact]
     public async Task LockContentAsync_WhenPageAlreadyLockedBySelf_ReturnsOkAndBroadcasts()
     {
+        // Attempting to re-lock a page you already locked should succeed (idempotent in UI flow)
         var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
         var user = CreateUser(userKey);
         var (controller, service, hubAll, _) = CreateController(user);
 
+        // Page is locked by the SAME user
         service.GetLockInfoAsync(contentKey, userKey).Returns(LockedBy(userKey));
         var overviewItem = SampleOverviewItem(contentKey, userKey);
         service.LockContentAsync(contentKey, userKey).Returns(overviewItem);
@@ -155,6 +164,7 @@ public class ContentLockApiControllerTests
         var user = CreateUser(currentUserKey);
         var (controller, service, hubAll, _) = CreateController(user);
 
+        // Page is locked by a DIFFERENT user
         service.GetLockInfoAsync(contentKey, currentUserKey).Returns(LockedBy(otherUserKey));
 
         var result = await controller.LockContentAsync(contentKey);
@@ -282,6 +292,7 @@ public class ContentLockApiControllerTests
         var currentUserKey = Guid.NewGuid();
         var otherUserKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
+        // Current user has the ContentLock.Unlocker granular permission
         var user = CreateUser(currentUserKey, hasUnlockerPermission: true);
         var (controller, service, hubAll, _) = CreateController(user);
 
@@ -326,10 +337,12 @@ public class ContentLockApiControllerTests
         var result = await controller.BulkUnlockAsync(keys);
 
         result.Should().BeOfType<OkResult>();
+        // Each key should be unlocked individually
         foreach (var key in keys)
         {
             await service.Received(1).UnlockContentAsync(key, userKey);
         }
+        // A single broadcast for all keys
         await hubAll.Received(1).RemoveLocksToClients(Arg.Is<IEnumerable<Guid>>(k => k.SequenceEqual(keys)));
     }
 

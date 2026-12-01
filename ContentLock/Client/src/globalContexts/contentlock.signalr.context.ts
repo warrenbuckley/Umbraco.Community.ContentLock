@@ -14,18 +14,25 @@ import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
 
 export default class ContentLockSignalrContext extends UmbContextBase
 {
+    // SignalR Hub URL endpoint
     #CONTENT_LOCK_HUB_URL = '/umbraco/ContentLockHub';
 
-    // Public for invoking hub methods only; subscribe to hub events through addSignalRHandler(), never .on()
+    // Exposed so consumers can invoke hub methods (e.g. SendCallOfferAsync).
+    // To subscribe to hub events, use addSignalRHandler() — do not call .on() directly.
     public signalrConnection? : signalR.HubConnection;
 
+    // Handlers registered via addSignalRHandler() before the connection was ready.
+    // Flushed at the start of #startHub() once signalrConnection is built.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     #pendingHandlers: Array<{ event: string; handler: (...args: any[]) => void }> = [];
 
+    // Used to store the overview of locks
     #contentLocks = new UmbArrayState<ContentLockOverviewItem>([], (item) => item.key);
     
+    // Used to store the overview of locks
     #connectedBackofficeUserKeys = new UmbArrayState<string>([], (item) => item);
 
+    // Tracks which users are currently in an active WebRTC call (by user key)
     #inCallUserKeys = new UmbArrayState<string>([], (item) => item);
 
     // 'at' keeps identical repeated events distinct (a state only emits changes) and lets observers skip replays
@@ -35,6 +42,8 @@ export default class ContentLockSignalrContext extends UmbContextBase
     #suggestReload = new UmbObjectState<{ contentKey: string; changedByKey: string; at: number } | undefined>(undefined);
     public suggestReload = this.#suggestReload.asObservable();
 
+    // Used to store the options for the content lock package
+    // Sets the default values for the options
     #contentLockOptions = new UmbObjectState<ContentLockOptions>(
         {
             signalRClientLogLevel: 'Info',
@@ -64,14 +73,23 @@ export default class ContentLockSignalrContext extends UmbContextBase
             }
         });
 
+    // All of the content locks as an observable array of ContentLockOverviewItem objects
     public contentLocks = this.#contentLocks.asObservable();
 
+    // The total number of content locks as an observable number
     public totalContentLocks = this.#contentLocks.asObservablePart(data => data.length);
 
+    // All of the connected users to the backoffice as an observable array of ConnectedBackofficeUsers objects
     public connectedUserKeys = this.#connectedBackofficeUserKeys.asObservable();
 
+    // The total number of connected users to the backoffice as an observable number
     public totalConnectedUsers = this.#connectedBackofficeUserKeys.asObservablePart(users => users.length);
 
+    /**
+     * The total number of connected users to the backoffice as an observable number
+     * This is the total number of connected users excluding the current user
+     * @param currentUserKey - The key of the current user to exclude from the count
+     */
     public totalConnectedOtherUsers(currentUserKey:string){
         return this.#connectedBackofficeUserKeys.asObservablePart((users) => {
             const otherUsers = users.filter(userKey => userKey !== currentUserKey);
@@ -79,14 +97,21 @@ export default class ContentLockSignalrContext extends UmbContextBase
         });
     };
 
+    // All users currently in an active WebRTC call as an observable array of key strings
     public inCallUserKeys = this.#inCallUserKeys.asObservable();
 
+    /**
+     * Observable boolean: true if the given user key is currently in an active call
+     * @param userKey - The user key to check
+     */
     public isUserInCall(userKey: string) {
         return this.#inCallUserKeys.asObservablePart((keys) => keys.includes(userKey));
     }
 
+    // The entire options object as an observable
     public contentLockOptions = this.#contentLockOptions.asObservable();
 
+    // The individual options as observables
     public EnableWebRTC = this.#contentLockOptions.asObservablePart(options => options.webRTC.enable);
     public EnableAutoLock = this.#contentLockOptions.asObservablePart(options => options.autoLock.enable);
     public AutoLockHeartbeatSeconds = this.#contentLockOptions.asObservablePart(options => options.autoLock.heartbeatSeconds);
@@ -121,12 +146,15 @@ export default class ContentLockSignalrContext extends UmbContextBase
     constructor(host: UmbControllerHost) {
         super(host, CONTENTLOCK_SIGNALR_CONTEXT);
 
+        // Need auth context to use the token to pass to SignalR hub
         this.consumeContext(UMB_AUTH_CONTEXT, async (authCtx) => {
             if (!authCtx) {
                 console.warn('[Content Lock - SignalR Ctx] Auth context is not available for SignalR connection');
                 return;
             }
 
+            // Create a new SignalR connection in this context that we will expose
+            // Then otherplaces can get this new'd up hub to send or receive messages
             this.signalrConnection = new signalR.HubConnectionBuilder()
             .withUrl(this.#CONTENT_LOCK_HUB_URL, { 
                 accessTokenFactory: () => authCtx.getLatestToken(),
@@ -138,12 +166,17 @@ export default class ContentLockSignalrContext extends UmbContextBase
             this.#startHub();
         });
 
+        // Action Event context - to notify about emitting event to trigger a tree reload
         this.consumeContext(UMB_ACTION_EVENT_CONTEXT, (eventContext) => {
             this.#eventContext = eventContext;
         });
     }
 
-    // The tree's lock sign comes from the server's flag provider, so the item has to be fetched again
+    /**
+     * Send out an event to request the tree to reload the item with the given key
+     * Will fetch item/s from server again and thus get the latest Locked Flag/Sign info
+     * @param key The GUID/Unique/key that got updated
+     */
     #emitReloadTreeEvent(key: string){
         if(this.#eventContext){
             this.#eventContext.dispatchEvent(new UmbRequestReloadStructureForEntityEvent(
@@ -158,6 +191,12 @@ export default class ContentLockSignalrContext extends UmbContextBase
         
     }
 
+    /**
+     * Register a SignalR event handler through this context.
+     * If the connection is not yet established the handler is queued and applied
+     * automatically once the connection is ready.
+     * Never call signalrConnection.on() directly from outside this context.
+     */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     public addSignalRHandler(event: string, handler: (...args: any[]) => void): void {
         if (this.signalrConnection) {
@@ -167,33 +206,45 @@ export default class ContentLockSignalrContext extends UmbContextBase
         }
     }
 
+    // Start the engines...
     async #startHub() {
         if(this.signalrConnection) {
+            // Apply any handlers that were registered via addSignalRHandler() before
+            // the connection object was available (e.g. from ContentLockWebRTCContext).
             for (const { event, handler } of this.#pendingHandlers) {
                 this.signalrConnection.on(event, handler);
             }
             this.#pendingHandlers = [];
 
             this.signalrConnection.on('ReceiveLatestContentLocks', (locks:Array<ContentLockOverviewItem>) => {
+                // Update the observable with our data from the server
                 this.#contentLocks.setValue(locks);
             });
 
+            // SignalR server will send out a 'AddLockToClients' when someone locks an item
             this.signalrConnection.on('AddLockToClients', (contentLockInfo: ContentLockOverviewItem) => {
                 this.#contentLocks.appendOne(contentLockInfo);
 
+                // Reload tree item - will fetch from server again and thus get the Locked Flag/Sign info
                 this.#emitReloadTreeEvent(contentLockInfo.key);
             });
 
+            // SignalR server will send out a 'RemoveLockToClients' when someone removes an individual lock item
             this.signalrConnection.on('RemoveLockToClients', (contentKey:string) => {
                 this.#contentLocks.removeOne(contentKey);
 
+                // Reload tree item - will fetch from server again and thus remove the Locked Flag/Sign info
                 this.#emitReloadTreeEvent(contentKey);
             });
 
+            // SignalR server will send out a 'RemoveLocksToClients' when one or more locks are removed in bulk
+            // This happens from the dashboard overview
             this.signalrConnection.on('RemoveLocksToClients', (contentKeys:Array<string>) => {
                 this.#contentLocks.remove(contentKeys);
 
+                // Have to loop over as Umbraco does not have a way to send multiple keys in the event
                 for(const key of contentKeys){
+                    // Reload tree item - will fetch from server again and thus remove the Locked Flag/Sign info
                     this.#emitReloadTreeEvent(key);
                 }
             });
@@ -206,8 +257,10 @@ export default class ContentLockSignalrContext extends UmbContextBase
                 this.#suggestReload.setValue({ contentKey, changedByKey, at: Date.now() });
             });
 
-            // Only sent by the E2E test cleanup
+            // Purely for E2E tests only SignalR server will send out a 'RemoveAllLocksToClients'
+            // This is after the locks have been removed from the DB and we then need to clear them out in the client obseravable array state
             this.signalrConnection.on('RemoveAllLocksToClients', () => {
+                // TODO: Would be nice if there was a removeAll or clear method on the UmbArrayState
                 this.#contentLocks.setValue([]);
             });
 
@@ -216,7 +269,9 @@ export default class ContentLockSignalrContext extends UmbContextBase
 
                 this.observe(observeMultiple([this.EnableSounds, this.LoginSound]), ([enableSounds, loginSound]) => {
                     if(enableSounds){
-                        // Default sound: https://freesound.org/s/352651/
+                        // Play a sound when a new user connects (Value is from AppSettings)
+                        // Defaults to this sound
+                        // https://freesound.org/s/352651/
                         let logonNotify = new Audio(loginSound);
                         logonNotify.play();
                     }
@@ -228,7 +283,9 @@ export default class ContentLockSignalrContext extends UmbContextBase
 
                 this.observe(observeMultiple([this.EnableSounds, this.LogoutSound]), ([enableSounds, logoutSound]) => {
                     if(enableSounds){
-                        // Default sound: https://freesound.org/s/352651/
+                        // Play a sound when a user disconnects
+                        // Defaults to this sound
+                        // https://freesound.org/s/352651/
                         let logonNotify = new Audio(logoutSound);
                         logonNotify.play();
                     }
@@ -236,6 +293,7 @@ export default class ContentLockSignalrContext extends UmbContextBase
             });
 
             this.signalrConnection.on('ReceiveListOfConnectedUsers', (connectedUsers:string[]) => {
+                // Update the observable state with the new list of users
                 this.#connectedBackofficeUserKeys.setValue(connectedUsers);
             });
 
@@ -243,15 +301,22 @@ export default class ContentLockSignalrContext extends UmbContextBase
                 this.#contentLockOptions.setValue(options);
             });
 
+            // Track which users are currently in an active WebRTC call
+            // Used to show busy indicators in the online users modal
             this.signalrConnection.on('ConnectedUsersInCallUpdated', (inCallUserKeys: string[]) => {
                 this.#inCallUserKeys.setValue(inCallUserKeys);
             });
 
-            // After all handlers: the hub sends the initial state as soon as the connection starts
+            // Start the connection — all handlers above are now registered and ready to receive messages from the server
             await this.signalrConnection.start();
         }
     }
 
+    /**
+     * Get a lock from the observable array of locks
+     * @param key - The key of the lock to get
+     * @returns An observable of a lock object or undefined if not found
+     */
     public getLock(key: string) {
         return this.#contentLocks.asObservablePart((locks) => {
             const lock = locks.find((lock) => lock.key === key);
@@ -259,6 +324,11 @@ export default class ContentLockSignalrContext extends UmbContextBase
         });
     };
 
+    /**
+     * Check to see if a node is locked or not
+     * @param nodeKey - The key of the node to check if its locked
+     * @returns An observable bool
+     */
     public isNodeLocked(nodeKey:string){
         return this.#contentLocks.asObservablePart((locks) => {
             const lock = locks.find((lock) => lock.key === nodeKey);
@@ -271,16 +341,25 @@ export default class ContentLockSignalrContext extends UmbContextBase
         });
     }
 
+    /**
+     * Check to see if a node is locked by the current user or not
+     * @param nodeKey - The key of the node to check if its locked by the current user
+     * @param currentUserKey - The key of the current user to check if they have the lock
+     * @returns An observable bool
+     */
     public isNodeLockedByMe(nodeKey: string, currentUserKey: string) {
         return this.#contentLocks.asObservablePart((locks) => {
             const lock = locks.find(lock => lock.key === nodeKey);
             if(!lock){
+                // No lock found - so its not even locked
                 return false;
             }
             else if(lock.checkedOutByKey === currentUserKey) {
+                // Lock found and its locked by the current user
                 return true;
             }
             else {
+                // Lock found but not by the current user
                 return false;
             }
         });
@@ -292,10 +371,13 @@ export default class ContentLockSignalrContext extends UmbContextBase
                 debounceTime(20),
                 map(([isNodeLocked, isNodeLockedByMe]) => {
                     if (isNodeLocked && isNodeLockedByMe) {
+                        // Node is locked and locked by the current user - show the actions
                         return true;
                     } else if (isNodeLocked && !isNodeLockedByMe) {
+                        // Node is locked by another user - hide the actions
                         return false;
                     } else {
+                        // Node is unlocked - show the actions
                         return true;
                     }
                 })

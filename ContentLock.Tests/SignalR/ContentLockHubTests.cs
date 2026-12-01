@@ -17,6 +17,11 @@ using Xunit;
 
 namespace ContentLock.Tests.SignalR;
 
+/// <summary>
+/// Unit tests for the notification-publishing helpers on <see cref="ContentLockHub"/>.
+/// These call the extracted `PublishXAsync` methods directly, so no SignalR
+/// HubCallerContext/ClaimsPrincipal setup is required.
+/// </summary>
 public class ContentLockHubTests
 {
     private static (
@@ -197,7 +202,8 @@ public class ContentLockHubTests
         userService.GetAsync(callerKey).Returns((IUser?)null);
         userService.GetAsync(calleeKey).Returns((IUser?)null);
 
-        // The callee ends the call, so the arguments arrive as (callee, caller)
+        // Simulates the callee's connection being the one that calls EndCallAsync,
+        // so the (currentUserKey, peerUserKey) pair arrives as (calleeKey, callerKey).
         await hub.PublishCallEndedAsync(calleeKey, callerKey);
 
         await eventAggregator.Received(1).PublishAsync(

@@ -33,7 +33,11 @@ export default class ShowLockCondition extends UmbConditionBase<UmbConditionConf
                 filter((unique) => !!unique),
                 switchMap((unique) => signalRCtx.isNodeLocked(unique!.toString()))
             ),
-            (isNodeLocked) => { this.permitted = !isNodeLocked; },
+            (isNodeLocked) => {
+                // Node is already locked - hide the lock action
+                // Otherwise we show it
+                this.permitted = !isNodeLocked;
+            },
             'contentLockShowLockObserver'
         );
     }

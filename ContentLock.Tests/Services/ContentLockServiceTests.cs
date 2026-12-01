@@ -18,6 +18,12 @@ using Xunit;
 
 namespace ContentLock.Tests.Services;
 
+/// <summary>
+/// Unit tests for <see cref="ContentLockService"/>'s notification-publishing behaviour.
+/// The DB-backed lock/unlock logic is exercised against a real SQLite database
+/// (<see cref="SqliteContentLocks"/>); the extracted `PublishXAsync` methods
+/// depend solely on IUserService and IEventAggregator.
+/// </summary>
 public class ContentLockServiceTests : IDisposable
 {
     private static readonly Guid Content = Guid.NewGuid();

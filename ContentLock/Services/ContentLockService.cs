@@ -47,7 +47,10 @@ namespace ContentLock.Services
             _eventAggregator = eventAggregator;
         }
 
-        /// <summary>Publishes <see cref="ContentLockedNotification"/>; a throwing handler never fails the lock.</summary>
+        /// <summary>
+        /// Publishes <see cref="ContentLockedNotification"/>. Wrapped so a third-party
+        /// handler that throws can never prevent a lock from succeeding.
+        /// </summary>
         internal async Task PublishContentLockedAsync(ContentLockOverviewItem lockItem)
         {
             try
@@ -60,7 +63,10 @@ namespace ContentLock.Services
             }
         }
 
-        /// <summary>Publishes <see cref="ContentUnlockedNotification"/>; a throwing handler never fails the unlock.</summary>
+        /// <summary>
+        /// Resolves the acting user's display name and publishes <see cref="ContentUnlockedNotification"/>.
+        /// Wrapped so a third-party handler that throws can never prevent an unlock from succeeding.
+        /// </summary>
         internal async Task PublishContentUnlockedAsync(Guid contentKey, Guid unlockedByUserKey)
         {
             var user = await _userService.GetAsync(unlockedByUserKey);
@@ -164,6 +170,8 @@ namespace ContentLock.Services
         {
             _logger.LogInformation("Locking content {contentKey} for user {userKey}", contentKey, userKey);
 
+            // Get the info about the locked item
+            // This will be sent out via SignalR to all connected clients
             var contentNode = _entityService.Get(contentKey, UmbracoObjectTypes.Document) as IDocumentEntitySlim;
             if (contentNode == null)
             {
@@ -178,7 +186,8 @@ namespace ContentLock.Services
                 locked = await TryWriteLockAsync(contentKey, userKey, now);
                 if (locked)
                 {
-                    var contentNodeAsAnId = _idKeyMap.GetIdForKey(contentKey, UmbracoObjectTypes.Document).Result;
+                    // Convert Key to old style int's to use with AuditService
+                    var contentNodeAsAnId = _idKeyMap.GetIdForKey(contentKey, UmbracoObjectTypes.Document).Result; // Inject and use IIdKeyMap
                     await _auditService.AddAsync(AuditType.Custom, userKey, contentNodeAsAnId, Umbraco.Cms.Core.Constants.ObjectTypes.Strings.Document, "Page Locked", "Page Locked");
                 }
             }
@@ -257,6 +266,7 @@ namespace ContentLock.Services
                     await scope.Database.DeleteAsync(new ContentLocks { ContentKey = contentKey, UserKey = userKey });
                 }
 
+                // Convert Key to old style int's to use with AuditService
                 var contentNodeAsAnId = _idKeyMap.GetIdForKey(contentKey, UmbracoObjectTypes.Document).Result;
                 await _auditService.AddAsync(AuditType.Custom, userKey, contentNodeAsAnId, Umbraco.Cms.Core.Constants.ObjectTypes.Strings.Document, "Page Unlocked", "Page Unlocked");
             }
@@ -280,6 +290,7 @@ namespace ContentLock.Services
 
                 using (var scope = _scopeProvider.CreateScope(autoComplete: true))
                 {
+                    // Fetch all locks in a single query
                     var allLocks = await scope.Database.FetchAsync<ContentLocks>();
 
                     var lockedKeys = new HashSet<Guid>(

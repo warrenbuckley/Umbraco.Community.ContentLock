@@ -70,12 +70,14 @@ namespace ContentLock.Controllers
                 .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentAlreadyLocked", cultureInfo))
                 .Build());
 
+            // Get current info for lock
             var lockInfo = await _contentLockService.GetLockInfoAsync(key, userKey.Value);
             if (lockInfo.IsLocked && userKey != lockInfo.LockedByKey)
             {
                 return AlreadyLocked();
             }
 
+            // Perform lock
             ContentLockOverviewItem lockedContentInfo;
             try
             {
@@ -93,6 +95,8 @@ namespace ContentLock.Controllers
                     .Build());
             }
 
+            // Use SignalR to send out to ALL clients that node has been locked
+            // Then the underlying observable object with the count & array can be updated
             await _contentLockHubContext.Clients.All.AddLockToClients(lockedContentInfo);
 
             return Ok(lockedContentInfo);
@@ -108,10 +112,13 @@ namespace ContentLock.Controllers
             var userLang = currentUser?.Language ?? "en";
             var cultureInfo = new CultureInfo(userLang);
 
+            // Get current info for lock
             var lockInfo = await _contentLockService.GetLockInfoAsync(key, userKey.Value);
 
+            // Look for current user granular permissions
             var hasUnlockPermission = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.HasContentUnlockPermission();
 
+            // Ensure the requesting user here is the same as the one who locked it
             if (userKey != lockInfo.LockedByKey && hasUnlockPermission is false)
             {
                 return BadRequest(new ProblemDetailsBuilder()
@@ -122,6 +129,8 @@ namespace ContentLock.Controllers
 
             await _contentLockService.UnlockContentAsync(key, userKey.Value);
 
+            // Use SignalR to send out to ALL clients that a single node has been unlocked
+            // Then the underlying observable object with the count & array can be updated
             await _contentLockHubContext.Clients.All.RemoveLockToClients(key);
 
             return Ok($"Unlocked content with key {key}");
@@ -136,6 +145,7 @@ namespace ContentLock.Controllers
             var userLang = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Language ?? "en";
             var cultureInfo = new CultureInfo(userLang);
 
+            // Only users with the 'ContentLock.Unlocker' permission can BULK unlock content
             if (hasUnlockPermission is false)
             {
                 return BadRequest(new ProblemDetailsBuilder()
@@ -146,11 +156,15 @@ namespace ContentLock.Controllers
 
             var userKey = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key;
 
+            // For each item posted to bulk unlock
             foreach (var contentKey in keys)
             {
+                // Call unlock on service
                 await _contentLockService.UnlockContentAsync(contentKey, userKey.Value);
             }
 
+            // Use SignalR to send out to ALL clients that many node/s has been unlocked
+            // Then the underlying observable object with the count & array can be updated
             await _contentLockHubContext.Clients.All.RemoveLocksToClients(keys);
 
             return Ok();

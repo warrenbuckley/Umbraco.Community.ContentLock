@@ -19,7 +19,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     forEntityTypes: [ UMB_DOCUMENT_ENTITY_TYPE ],
     conditions: [
       {
-        alias: CONTENTLOCK_SHOW_LOCK_CONDITION_ALIAS
+        alias: CONTENTLOCK_SHOW_LOCK_CONDITION_ALIAS // Node is unlocked
       },
       {
         alias: UMB_DOCUMENT_USER_PERMISSION_CONDITION_ALIAS,
@@ -44,7 +44,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     forEntityTypes: [ UMB_DOCUMENT_ENTITY_TYPE ],
     conditions: [
       {
-        alias: CONTENTLOCK_SHOW_UNLOCK_CONDITION_ALIAS
+        alias: CONTENTLOCK_SHOW_UNLOCK_CONDITION_ALIAS // Node is locked AND node is NOT locked by you
       },
       {
         alias: "Umb.Condition.EntityIsNotTrashed"

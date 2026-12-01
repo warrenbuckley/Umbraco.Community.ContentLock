@@ -8,7 +8,12 @@ using Umbraco.Cms.Core.DependencyInjection;
 
 namespace ContentLock.Composers;
 
-/// <summary>Registers the TURN credential provider chosen in WebRTC.TurnServer.Provider; changing it needs a restart.</summary>
+/// <summary>
+/// Registers the appropriate <see cref="ITurnCredentialProvider"/> implementation based on
+/// the <c>ContentLock:WebRTC:TurnServer:Provider</c> appsettings value.
+/// Changing the provider requires an application restart (resolved at DI registration time).
+/// Credential values (API keys, tokens) are reactive via <see cref="Microsoft.Extensions.Options.IOptionsMonitor{T}"/>.
+/// </summary>
 public class ContentLockTurnComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
@@ -31,7 +36,8 @@ public class ContentLockTurnComposer : IComposer
             case "metered":
                 builder.Services.AddSingleton<ITurnCredentialProvider, MeteredTurnCredentialProvider>();
                 break;
-            // "None" and unknown values register nothing; the TURN controller then returns no servers
+            // No registration for "None" or unrecognised values —
+            // the controller checks for the service via GetService<> and returns [] if absent.
         }
     }
 }

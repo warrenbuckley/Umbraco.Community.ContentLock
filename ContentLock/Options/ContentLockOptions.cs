@@ -4,35 +4,62 @@ public class ContentLockOptions
 {
     public const string ConfigName = "ContentLock";
 
-    /// <summary>Showing the number and names of other online backoffice users.</summary>
+    /// <summary>
+    /// Settings related to the feature of showing the number of online users in the backoffice
+    /// </summary>
     public OnlineUsersOptions OnlineUsers { get; set; } = new();
 
-    /// <summary>WebRTC audio calls between backoffice users.</summary>
+    /// <summary>
+    /// Settings related to the WebRTC audio calling feature between backoffice users
+    /// </summary>
     public WebRTCOptions WebRTC { get; set; } = new();
 
     /// <summary>Automatically locking a node while a user is editing it.</summary>
     public AutoLockOptions AutoLock { get; set; } = new();
-
-    /// <summary>Log level of the SignalR JavaScript client; only applied after a backoffice page reload.</summary>
+    
+    /// <summary>
+    /// Used to set the log level of the SignalR Javascript client
+    /// </summary>
+    /// <remarks>
+    /// NOTE: This option is not reactively updated in the backoffice
+    /// As we are unable to change the log level of the SignalR client once its booted up
+    /// </remarks>
     public string SignalRClientLogLevel { get; set; } = "Info";
-
+    
     public class OnlineUsersOptions
     {
-        /// <summary>Show the number and names of other online backoffice users.</summary>
+        /// <summary>
+        /// Enable or disable the online users feature.
+        /// This is used to indicate the number of online users in the backoffice
+        /// and displaying the names of the users
+        /// By default this is enabled
+        /// </summary>
         public bool Enable { get; set; } = true;
 
-        /// <summary>Sounds played when a user logs in or out.</summary>
+        /// <summary>
+        /// Settings to control the sounds played when a user logs in or logs out
+        /// </summary>
         public SoundsOptions Sounds { get; set; } = new();
-
+        
         public class SoundsOptions
         {
-            /// <summary>Play a sound when a user logs in or out of the backoffice.</summary>
+            /// <summary>
+            /// Enable or disable the audio notifications for a
+            /// user logging in or out of the backoffice
+            /// By default this feature is enabled
+            /// </summary>
             public bool Enable { get; set; } = true;
 
-            /// <summary>Login sound; a relative path or an absolute URL.</summary>
+            /// <summary>
+            /// Path to the login sound file
+            /// This can be a relative path or an absolute URL.
+            /// </summary>
             public string LoginSound { get; set; } = "/App_Plugins/ContentLock/sounds/login.mp3";
 
-            /// <summary>Logout sound; a relative path or an absolute URL.</summary>
+            /// <summary>
+            /// Path to the logout sound file.
+            /// This can be a relative path or an absolute URL.
+            /// </summary>
             public string LogoutSound { get; set; } = "/App_Plugins/ContentLock/sounds/logout.mp3";
         }
     }
@@ -54,22 +81,39 @@ public class ContentLockOptions
 
     public class WebRTCOptions
     {
-        /// <summary>Enable audio calls; when off the Call button is hidden. Reactively applied without restart.</summary>
+        /// <summary>
+        /// Enable or disable the WebRTC audio calling feature.
+        /// When disabled, the Call button is hidden from the online users modal.
+        /// This setting is reactively applied without restart.
+        /// </summary>
         public bool Enable { get; set; } = true;
 
-        /// <summary>STUN server URLs for ICE candidate gathering; defaults to free public Google and Cloudflare servers.</summary>
+        /// <summary>
+        /// STUN server URLs used for ICE candidate gathering.
+        /// Defaults to one Google and one Cloudflare FREE public STUN servers for provider diversity
+        /// This should work for most network scenarios
+        /// </summary>
         public string[] StunServers { get; set; } =
         [
             "stun:stun.l.google.com:19302",
             "stun:stun.cloudflare.com:3478"
         ];
 
-        /// <summary>Dynamic TURN credentials. Changing <c>Provider</c> needs a restart; credential values are reactive.</summary>
+        /// <summary>
+        /// Dynamic TURN credential provider configuration.
+        /// Changing <c>Provider</c> requires an application restart.
+        /// Credential values (API keys) are reactive via <see cref="Microsoft.Extensions.Options.IOptionsMonitor{T}"/>.
+        /// </summary>
         public TurnServerProviderOptions TurnServer { get; set; } = new();
 
         public class TurnServerProviderOptions
         {
-            /// <summary>"None" (STUN only, default), "Cloudflare", "Twilio" or "Metered". Changing it needs a restart.</summary>
+            /// <summary>
+            /// Which TURN credential provider to use.
+            /// "None" = no TURN (STUN only, default).
+            /// "Cloudflare" / "Twilio" / "Metered" = dynamic credentials via provider REST API.
+            /// Changing this value requires an application restart.
+            /// </summary>
             public string Provider { get; set; } = "None";
 
             public CloudflareOptions Cloudflare { get; set; } = new();
@@ -102,29 +146,51 @@ public class ContentLockOptions
 
             public class MeteredOptions
             {
-                /// <summary>Metered app subdomain, e.g. "myapp" for myapp.metered.live (https://www.metered.ca/tools/openrelay/).</summary>
+                /// <summary>
+                /// Your Metered app subdomain, e.g. "myapp" for myapp.metered.live.
+                /// Sign up at https://www.metered.ca/tools/openrelay/ to get your app name.
+                /// </summary>
                 public string AppName { get; set; } = "";
 
-                /// <summary>API key from the Metered dashboard.</summary>
+                /// <summary>
+                /// API key from the Metered dashboard.
+                /// Sign up at https://www.metered.ca/tools/openrelay/ to get your API key.
+                /// </summary>
                 public string ApiKey { get; set; } = "";
 
-                /// <summary>Seconds to cache the returned credentials, which Metered keeps valid for 24 hours.</summary>
+                /// <summary>
+                /// How long to cache the returned credentials in seconds.
+                /// Metered credentials are valid for 24 hours; default caches for 23 hours.
+                /// </summary>
                 public int CacheTtlSeconds { get; set; } = 82800; // 23 hours
             }
         }
 
-        /// <summary>Seconds to ring before the call times out; applies from the next call without restart.</summary>
+        /// <summary>
+        /// Number of seconds to ring before automatically timing out.
+        /// Read at call-offer time, so changes take effect on next call without restart.
+        /// </summary>
         public int RingTimeoutSeconds { get; set; } = 20;
 
-        /// <summary>Sounds played during calls.</summary>
+        /// <summary>
+        /// Settings to control the sounds played during WebRTC calls.
+        /// </summary>
         public SoundsOptions Sounds { get; set; } = new();
 
         public class SoundsOptions
         {
-            /// <summary>Played for the callee while a call rings; a relative path or an absolute URL. Reactively applied.</summary>
+            /// <summary>
+            /// Path to the audio file played on the callee's device while an incoming call is ringing.
+            /// This can be a relative path or an absolute URL.
+            /// Changes are reactively applied without a server restart.
+            /// </summary>
             public string RingSound { get; set; } = "/App_Plugins/ContentLock/sounds/ringtone.mp3";
 
-            /// <summary>Played for the caller while waiting for an answer; a relative path or an absolute URL. Reactively applied.</summary>
+            /// <summary>
+            /// Path to the audio file played on the caller's device while waiting for the callee to answer.
+            /// This can be a relative path or an absolute URL.
+            /// Changes are reactively applied without a server restart.
+            /// </summary>
             public string RingbackSound { get; set; } = "/App_Plugins/ContentLock/sounds/ringtone.mp3";
         }
 

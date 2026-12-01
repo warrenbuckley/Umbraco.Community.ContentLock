@@ -87,18 +87,29 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
                     }
                 })
                 .then(async () => {
+                    // This will reload the entire page, so the user can see the latest version of the content
+                    // Might be nice if we can just ask a context to reload the node or something?
+
+                    // There is reload on Workspace context
                     if (this.#unique?.toString() === evt.contentKey) await this.#docWorkspaceCtx?.reload();
                 })
-                .catch(() => { })
+                .catch(() => {
+                    // Do nothing if the user cancels the modal or presses escape etc
+                })
                 .finally(() => { this.#reloadPromptOpen = false; });
             }, 'contentLockSuggestReload');
 
+            // Observe the 3 states from the SignalR context
+            // isLocked: boolean - Is the item locked by anyone
+            // isLockedBySelf: boolean - Is the item locked by the current user
+            // lockInfo: object - Contains the lock info, including who locked it
             this.observe(observeMultiple([
                 this.#signalRContext.isNodeLocked(this.#unique.toString()),
                 this.#signalRContext.isNodeLockedByMe(this.#unique.toString(), this.#currentUserKey),
                 this.#signalRContext.getLock(this.#unique.toString())
             ]), ([isLocked, isLockedBySelf, lockInfo]) => {
 
+                // Set the observables
                 this.setIsLocked(isLocked);
                 this.setIsLockedBySelf(isLockedBySelf);
                 if (lockInfo) {
@@ -106,24 +117,28 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
                 }
 
                 if(isLocked && isLockedBySelf === false){
+                    // Page is locked by someone else - set the propertyWriteGuard
                     this.#docWorkspaceCtx?.propertyWriteGuard.addRule({
                         unique: `ContentLock-${this.#unique!.toString()}`,
                         permitted: false,
                         message: `This page is locked by ${lockInfo?.checkedOutBy}`
                     });
 
-                    // Invariant documents also have one variant (culture and segment null), so this covers every document
+                    // Set the read only state of the document for ALL culture & segment variant combinations
+                    // Even documents without a variant will have a default variant with the culture and segment set to null
                     const rules = this.#variants.map(variant => ({
                         unique: `${this.#unique!.toString()}-${variant.culture}`,
                         variantId: new UmbVariantId(variant.culture, variant.segment),
-                        permitted: true, // For the read-only guard, permitted means the variant is read-only
+                        permitted: true, // This seems really weird and backwards to me
                         message: `This page is locked by ${lockInfo?.checkedOutBy}`
                     }));
                     this.#docWorkspaceCtx?.readOnlyGuard.addRules(rules);
                 }
                 else {
+                    // Page is not locked or its locked by self - remove the readonly (propertyWriteGuard)
                     this.#docWorkspaceCtx?.propertyWriteGuard.removeRule(`ContentLock-${this.#unique!.toString()}`);
 
+                    // Same for the read only state of the document for ALL culture & segment variant combinations
                     const ruleKeys = this.#variants.map(variant => `${this.#unique!.toString()}-${variant.culture}`);
                     this.#docWorkspaceCtx?.readOnlyGuard.removeRules(ruleKeys);
                 }
@@ -157,6 +172,8 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
 	}
 }
 
+// Declare a api export, so Extension Registry can initialize this class:
 export const api = ContentLockWorkspaceContext;
 
+// Declare a Context Token that other elements can use to request the WorkspaceContextCounter:
 export const CONTENTLOCK_WORKSPACE_CONTEXT = new UmbContextToken<ContentLockWorkspaceContext>('UmbWorkspaceContext', 'contentlock.workspacecontext');

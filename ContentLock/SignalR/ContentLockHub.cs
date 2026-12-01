@@ -31,16 +31,23 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
     private readonly IUserService _userService;
     private readonly ILogger<ContentLockHub> _logger;
 
+    // Track 1 or more connection IDs per User Key (a user may have multiple tabs open)
     private static readonly ConcurrentDictionary<Guid, ConcurrentHashSet<string>> ConnectedUsers = new();
 
-    // Stored in both directions (A→B and B→A) so either party can look up the other
+    // Track active call pairs: both directions are stored so either party can look up the other.
+    // e.g. if A calls B: ActiveCalls[A]=B and ActiveCalls[B]=A
     private static readonly ConcurrentDictionary<Guid, Guid> ActiveCalls = new();
 
+    // Track pending rings awaiting answer: callerKey → (calleeKey, CancellationTokenSource)
     private static readonly ConcurrentDictionary<Guid, (Guid CalleeKey, CancellationTokenSource Cts)> _pendingRings = new();
 
+    // Reverse index for pending rings: calleeKey → callerKey (used to look up on callee disconnect)
     private static readonly ConcurrentDictionary<Guid, Guid> _pendingRingByCallee = new();
 
-    // ActiveCalls cannot tell who initiated a call, so CallEndedNotification takes the caller from here
+    // Maps each call participant's user key to the original caller's key for their current call.
+    // ActiveCalls is bidirectional (A→B and B→A) so by itself it can't tell you who initiated the
+    // call once it's answered — this dictionary preserves that distinction so CallEndedNotification
+    // always reports the correct caller/callee roles regardless of who hangs up.
     internal static readonly ConcurrentDictionary<Guid, Guid> CallOriginator = new();
 
     public ContentLockHub(
@@ -141,8 +148,10 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     public override async Task<Task> OnConnectedAsync()
     {
+        // Adds the new connection (user) to the list of connected users
         await AddNewUserToListOfConnectedUsers();
 
+        // Gets the current list of locks from the DB and sends them out to the newly connected SignalR client
         await GetLatestLockInfoForNewConnection();
 
         await GetCurrentOptions();
@@ -159,7 +168,10 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         {
             if (currentUserKey.HasValue)
             {
+                // If this user was in a pending ring (caller or callee), cancel and notify the other party
                 await CleanUpPendingRingOnDisconnectAsync(currentUserKey.Value);
+
+                // If this user was in an active call, notify the peer and clean up
                 await CleanUpCallOnDisconnectAsync(currentUserKey.Value);
             }
 
@@ -167,6 +179,7 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         }
         finally
         {
+            // Removes the user who is disconnecting
             await RemoveUserFromListOfConnectedUsersAsync();
         }
 
@@ -175,7 +188,10 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     // ── WebRTC Calling Hub Methods (client → server) ──────────────────────
 
-    /// <summary>Starts a call to the target user, or replies CallBusy when the caller is already ringing or either party is in a call.</summary>
+    /// <summary>
+    /// Initiates a call from the current user to the target user.
+    /// Checks if the target is already in a call; if so, responds with CallBusy.
+    /// </summary>
     public async Task SendCallOfferAsync(Guid targetUserKey, string sdpOffer)
     {
         var currentUmbUser = this.Context.User?.GetUmbracoIdentity();
@@ -184,20 +200,24 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         if (!callerKey.HasValue) return;
 
+        // Check if the caller is already ringing or in an active call.
+        // If so, cancel and dispose the existing ring CTS before proceeding
+        // so the orphaned Task.Delay does not run until timeout and leak resources.
         if (_pendingRings.ContainsKey(callerKey.Value) || ActiveCalls.ContainsKey(callerKey.Value))
         {
-            // Also stops the caller's earlier ring, whose Task.Delay would otherwise run on until the timeout
             CancelRingTimeout(callerKey.Value);
             await Clients.Caller.CallBusy();
             return;
         }
 
+        // Check if the target user is already in a call
         if (ActiveCalls.ContainsKey(targetUserKey))
         {
             await Clients.Caller.CallBusy();
             return;
         }
 
+        // Relay the offer to the target user's connections
         var targetConnections = GetConnectionsForUser(targetUserKey);
         if (targetConnections.Length == 0) return;
 
@@ -205,13 +225,17 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         await PublishCallInitiatedAsync(callerKey.Value, callerName, targetUserKey);
 
+        // Start ring timeout — fires CallNoAnswer to caller and MissedCall to callee if unanswered
         var cts = new CancellationTokenSource();
         _pendingRings[callerKey.Value] = (targetUserKey, cts);
         _pendingRingByCallee[targetUserKey] = callerKey.Value;
         _ = HandleRingTimeoutAsync(callerKey.Value, targetUserKey, callerName, cts.Token);
     }
 
-    /// <summary>Called by the callee to accept a call; relays the SDP answer to the caller.</summary>
+    /// <summary>
+    /// Called by the callee when they accept the incoming call.
+    /// Relays the SDP answer back to the original caller and marks both users as in-call.
+    /// </summary>
     public async Task SendCallAnswerAsync(Guid callerUserKey, string sdpAnswer)
     {
         var currentUmbUser = this.Context.User?.GetUmbracoIdentity();
@@ -219,23 +243,31 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         if (!calleeKey.HasValue) return;
 
+        // Cancel the ring timeout — callee answered in time
         CancelRingTimeout(callerUserKey);
 
+        // Mark both users as in an active call (bidirectional so either can look up the other)
         ActiveCalls[callerUserKey] = calleeKey.Value;
         ActiveCalls[calleeKey.Value] = callerUserKey;
 
+        // Record which of the two was the original caller, for CallEndedNotification later
         CallOriginator[callerUserKey] = callerUserKey;
         CallOriginator[calleeKey.Value] = callerUserKey;
 
+        // Relay the SDP answer to the caller
         var callerConnections = GetConnectionsForUser(callerUserKey);
         if (callerConnections.Length > 0)
         {
             await Clients.Clients(callerConnections).ReceiveCallAnswer(sdpAnswer);
         }
 
+        // Broadcast the updated in-call user list to all connected clients
         await BroadcastInCallUsersAsync();
     }
 
+    /// <summary>
+    /// Relays a WebRTC ICE candidate from one peer to the other during connection establishment.
+    /// </summary>
     public async Task SendIceCandidateAsync(Guid peerUserKey, string candidate, string? sdpMid, int? sdpMLineIndex)
     {
         var peerConnections = GetConnectionsForUser(peerUserKey);
@@ -244,8 +276,13 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         await Clients.Clients(peerConnections).ReceiveIceCandidate(candidate, sdpMid, sdpMLineIndex);
     }
 
+    /// <summary>
+    /// Called by the callee when they decline an incoming call offer.
+    /// Notifies the caller that the call was declined.
+    /// </summary>
     public async Task DeclineCallAsync(Guid callerUserKey)
     {
+        // Cancel the ring timeout — callee explicitly declined
         CancelRingTimeout(callerUserKey);
 
         var callerConnections = GetConnectionsForUser(callerUserKey);
@@ -264,6 +301,10 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         }
     }
 
+    /// <summary>
+    /// Called by either party to end an active call.
+    /// Notifies the peer, removes both users from ActiveCalls, and broadcasts the updated list.
+    /// </summary>
     public async Task EndCallAsync(Guid peerUserKey)
     {
         var currentUmbUser = this.Context.User?.GetUmbracoIdentity();
@@ -271,17 +312,20 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         if (!currentUserKey.HasValue) return;
 
+        // Notify the peer
         var peerConnections = GetConnectionsForUser(peerUserKey);
         if (peerConnections.Length > 0)
         {
             await Clients.Clients(peerConnections).CallEnded();
         }
 
+        // Remove both parties from the active calls dictionary
         ActiveCalls.TryRemove(currentUserKey.Value, out _);
         ActiveCalls.TryRemove(peerUserKey, out _);
 
         await PublishCallEndedAsync(currentUserKey.Value, peerUserKey);
 
+        // Broadcast the updated in-call user list to all connected clients
         await BroadcastInCallUsersAsync();
     }
 
@@ -341,10 +385,13 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     private async Task CleanUpCallOnDisconnectAsync(Guid disconnectedUserKey)
     {
+        // Check if the disconnected user is currently in a call
         if (!ActiveCalls.TryRemove(disconnectedUserKey, out var peerKey)) return;
 
+        // Remove the peer's side of the call record too
         ActiveCalls.TryRemove(peerKey, out _);
 
+        // Notify the peer that the call has ended due to disconnect
         var peerConnections = GetConnectionsForUser(peerKey);
         if (peerConnections.Length > 0)
         {
@@ -353,11 +400,13 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         await PublishCallEndedAsync(disconnectedUserKey, peerKey);
 
+        // Broadcast updated in-call list (now empty for these two users)
         await BroadcastInCallUsersAsync();
     }
 
     private async Task CleanUpPendingRingOnDisconnectAsync(Guid disconnectedUserKey)
     {
+        // Case 1: Disconnected user was the caller — notify the callee that the ring is gone
         if (_pendingRings.TryGetValue(disconnectedUserKey, out var ring))
         {
             var calleeKey = ring.CalleeKey;
@@ -372,6 +421,7 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
             return;
         }
 
+        // Case 2: Disconnected user was the callee — cancel the caller's ring timeout and notify them
         if (_pendingRingByCallee.TryGetValue(disconnectedUserKey, out var callerKey))
         {
             CancelRingTimeout(callerKey);
@@ -392,7 +442,7 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         }
         catch (OperationCanceledException)
         {
-            // Answered, declined or a party disconnected
+            // Timer was cancelled — call was answered, declined, or a party disconnected; nothing to do
             return;
         }
 
@@ -423,8 +473,11 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     private async Task GetLatestLockInfoForNewConnection()
     {
+        // When a client connects do the initial lookup HERE
         var currentLocks = await _contentLockService.GetLockOverviewAsync();
 
+        // Send the current locks to the caller
+        // Did not use .All as other connected clients should have a stored state of locks in an observable
         await Clients.Caller.ReceiveLatestContentLocks(currentLocks.Items);
     }
 
@@ -433,22 +486,32 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         var currentUmbUser = this.Context.User?.GetUmbracoIdentity();
         var currentUserKey = currentUmbUser?.GetUserKey();
 
+        // Need to keep track of the connections, as a user may have one or more connections (tabs)
         var connectionId = this.Context.ConnectionId;
 
+        // Add new user to the list of connected users
         if (currentUserKey.HasValue)
         {
+            // Get or create user's connection dictionary
             var userConnections = ConnectedUsers.GetOrAdd(currentUserKey.Value, _ => new ConcurrentHashSet<string>());
 
+            // Add the Connection ID associated to the Users GUID
             userConnections.TryAdd(connectionId);
 
-            // Only the user's first connection (tab) announces them
+            // Only notify others if this is the user's first connection
+            // As they could be using different tabs or perhaps browser
             if (userConnections.Count == 1)
             {
+                // Notify a client has connected
+                // Calls everyone else who is already connected to update them that someone new joined
                 await Clients.Others.UserConnected(currentUserKey.Value);
             }
 
+            // Sends the newly connected client
+            // The current list of connected users GUID/Keys
             await Clients.Caller.ReceiveListOfConnectedUsers(ConnectedUsers.Keys.ToArray());
 
+            // Also send the current in-call users so the new client knows who is busy
             await Clients.Caller.ConnectedUsersInCallUpdated(ActiveCalls.Keys.ToArray());
         }
     }
@@ -461,12 +524,15 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         if (currentUserKey.HasValue && ConnectedUsers.TryGetValue(currentUserKey.Value, out var userConnections))
         {
+            // Remove this specific connection from Hashset associated to the User Key
             userConnections.Remove(connectionId);
 
+            // If user has no more connections, remove them entirely from dictionary
             if (userConnections.Count == 0)
             {
                 ConnectedUsers.TryRemove(currentUserKey.Value, out _);
 
+                // Notify everyone that someone has disconnected
                 await Clients.All.UserDisconnected(currentUserKey.Value);
             }
         }
@@ -474,8 +540,11 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     private async Task GetCurrentOptions()
     {
+        // When a client connects do the initial lookup of options
         var currentOptions = _options.CurrentValue;
 
+        // Send the current options to the caller
+        // Did not use .All as other connected clients should have a stored state of options in an observable
         await Clients.Caller.ReceiveLatestOptions(currentOptions);
     }
 }

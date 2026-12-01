@@ -41,7 +41,11 @@ export default class ShowUnlockCondition extends UmbConditionBase<UmbConditionCo
                 filter(([documentUnique, currentUserUnique]) => !!documentUnique && !!currentUserUnique),
                 switchMap(([documentUnique, currentUserUnique]) => signalRCtx.isNodeLockedByMe(documentUnique!.toString(), currentUserUnique!))
             ),
-            (isLockedByMe) => { this.permitted = isLockedByMe; },
+            (isLockedByMe) => {
+                // Node is locked by self - show the unlock action
+                // Otherwise we hide/remove it
+                this.permitted = isLockedByMe;
+            },
             'contentLockShowUnlockObserver'
         );
     }
