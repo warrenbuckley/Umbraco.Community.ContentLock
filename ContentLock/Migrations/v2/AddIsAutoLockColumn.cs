@@ -9,6 +9,8 @@ public class AddIsAutoLockColumn(IMigrationContext context) : AsyncMigrationBase
     {
         if (TableExists(ContentLocks.TableName) is false)
         {
+            // Package plans run in no fixed order; InitDatabaseTable skips a table that already exists
+            Create.Table<AutoLockRow>().Do();
             return Task.CompletedTask;
         }
 

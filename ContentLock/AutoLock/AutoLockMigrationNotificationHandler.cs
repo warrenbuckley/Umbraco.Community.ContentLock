@@ -9,7 +9,7 @@ public class AutoLockMigrationNotificationHandler(IAutoLockRepository repository
 {
     public void Handle(MigrationPlansExecutedNotification notification)
     {
-        if (notification.ExecutedPlans.Any(executed => executed.Plan is ContentLockMigrationPlan))
+        if (notification.ExecutedPlans.Any(executed => executed.Plan is AutoLockMigrationPlan))
         {
             repository.RecheckAutoLockColumns();
         }

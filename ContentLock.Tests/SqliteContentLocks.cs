@@ -29,16 +29,25 @@ internal sealed class SqliteContentLocks : IDisposable
 
     public IScopeProvider ScopeProvider { get; } = Substitute.For<IScopeProvider>();
 
-    public SqliteContentLocks(bool autoLockColumns = true)
+    public SqliteContentLocks(bool autoLockColumns = true, bool table = true)
     {
         var syntax = new SqliteSyntaxProvider(Microsoft.Extensions.Options.Options.Create(new GlobalSettings()), NullLogger<SqliteSyntaxProvider>.Instance);
         _sqlContext = new SqlContext(syntax, DatabaseType.SQLite, new FluentPocoDataFactory((type, _) => new PocoDataBuilder(type, _mappers).Init(), _mappers));
-        using (var database = CreateDatabase())
+        if (table)
         {
+            using var database = CreateDatabase();
             syntax.HandleCreateTable(database, DefinitionFactory.GetTableDefinition(autoLockColumns ? typeof(AutoLockRow) : typeof(ContentLocks), syntax));
         }
 
         ScopeProvider.CreateScope(default, default, default, default, default, default, default).ReturnsForAnyArgs(_ => CreateScope());
+    }
+
+    public UmbracoDatabase OpenDatabase() => CreateDatabase();
+
+    public List<string> Columns()
+    {
+        using var database = CreateDatabase();
+        return [.. _sqlContext.SqlSyntax.GetColumnsInSchema(database).Where(c => c.TableName == ContentLocks.TableName).Select(c => c.ColumnName)];
     }
 
     public List<ContentLocks> Rows()
