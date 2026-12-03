@@ -1,0 +1,58 @@
+---
+title: Auto Lock
+description: Automatically lock a node while an editor is making changes, and release it automatically.
+---
+
+Auto Lock removes the need to manually lock a node before editing. When enabled, a node is locked **automatically the moment an editor makes their first change**, and released again automatically when they save, leave, disconnect, or go idle.
+
+It is **opt-in** and disabled by default, so existing installs are unaffected until you turn it on.
+
+:::note[Requires]
+Auto Lock is available from **17.x** and is enabled via configuration — see [Auto Lock configuration](/configuration/auto-lock/).
+:::
+
+---
+
+## Lifecycle
+
+These rules apply only to locks that Auto Lock sets. Manual locks (set with the **Lock** action) work differently, see [Manual locks](#manual-locks).
+
+| When | What happens |
+|---|---|
+| Editor changes any property value | The node is **auto-locked** for that editor |
+| Editor saves | The lock is **released** (re-acquired automatically on the next change) |
+| Editor leaves the node | The lock is **released** |
+| Editor disconnects (closes the tab/browser, network drop) | The lock is **released** server-side |
+| Editor is idle for the configured timeout | The lock is **released** server-side |
+
+While an editor keeps making changes, the lock stays held — a small "heartbeat" keeps it alive, and the inactivity countdown resets on each edit.
+
+---
+
+## Manual locks
+
+Auto Lock works alongside the [Manual Lock/Unlock actions](/features/content-locking/). A lock set with the **Lock** action is not affected by any of the rules above:
+
+- It stays until someone removes it with **Unlock**: the editor who set it, or a user with the *Unlocker* permission (also from the [dashboard](/features/dashboard/)).
+- Saving, publishing, leaving the node, closing the browser and being idle do **not** remove it. It is only removed automatically when the node is deleted or moved to the recycle bin.
+- Auto Lock never replaces it: editing a node that is already locked this way does not create an auto-lock.
+- The database tells the two kinds of lock apart (an `IsAutoLock` flag), so the automatic release rules above only ever remove auto-locks.
+
+---
+
+## Notification when another user unlocks your node
+
+If you are editing a node held by an auto-lock and **another user removes that lock** (for example an administrator unlocking it from the [dashboard](/features/dashboard/)), you are shown a notification naming who unlocked it, so you know your changes are no longer protected.
+
+This does **not** fire for your own save, leaving the node, or the inactivity timeout — only when a *different* user removes the lock.
+
+---
+
+## How releasing works
+
+- **Leaving / saving** is detected in the browser and releases the lock immediately for a snappy experience.
+- **Disconnect** and **inactivity timeout** are enforced **server-side**, so a closed tab, a crash, or an editor who walked away will always have their lock cleaned up without anyone needing to act.
+- All auto-lock state (connection and last activity) is stored on the lock row in the database, so it survives an application restart and works in **load-balanced** setups. A release is claimed atomically, so two servers never release the same lock twice, and the inactivity check runs only on the elected scheduling-publisher server, on its own timer.
+- Auto-locks go through the normal lock service, so they raise the same `ContentLockedNotification` / `ContentUnlockedNotification` [notifications](/reference/notifications/) and audit entries as manual locks.
+
+See [Auto Lock configuration](/configuration/auto-lock/) to enable it and tune the timeout and heartbeat.

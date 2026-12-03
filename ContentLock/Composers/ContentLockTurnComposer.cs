@@ -1,5 +1,7 @@
 using ContentLock.Interfaces;
+using ContentLock.Options;
 using ContentLock.TurnProviders;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -21,8 +23,7 @@ public class ContentLockTurnComposer : IComposer
         builder.Services.AddHttpClient("Twilio");
         builder.Services.AddHttpClient("Metered");
 
-        var provider = builder.Config
-            .GetSection("ContentLock:WebRTC:TurnServer:Provider").Value ?? "None";
+        var provider = (builder.Config.GetSection(ContentLockOptions.ConfigName).Get<ContentLockOptions>() ?? new()).WebRTC.TurnServer.Provider ?? "None";
 
         switch (provider.ToLowerInvariant())
         {

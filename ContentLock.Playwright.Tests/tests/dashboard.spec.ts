@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { ConstantHelper } from '@umbraco/playwright-testhelpers';
 import { test } from '../code/base';
+import { closeEntityActionsMenu } from '../code/entityActions';
 import { expect } from '@playwright/test';
 
 const userAuthFile = path.join(__dirname, '../playwright/.auth/user.json');
@@ -115,7 +116,7 @@ test.describe('Content Lock Dashboard', () => {
         // We are manually closing/toggling the actions menu closed
         // https://github.com/umbraco/Umbraco-CMS/issues/19761
         // ==========================================================================
-        await umbracoUi.content.clickActionsMenuForContent('Home');
+        await closeEntityActionsMenu(page, umbracoUi, 'Home');
         // ==========================================================================
 
         // Verify the dashboard updated/changed
@@ -139,7 +140,7 @@ test.describe('Content Lock Dashboard', () => {
         // We are manually closing/toggling the actions menu closed
         // https://github.com/umbraco/Umbraco-CMS/issues/19761
         // ==========================================================================
-        await umbracoUi.content.clickActionsMenuForContent('Home');
+        await closeEntityActionsMenu(page, umbracoUi, 'Home');
         // ==========================================================================
 
         // Verify/assert stuff
@@ -172,7 +173,7 @@ test.describe('Content Lock Dashboard', () => {
         // We are manually closing/toggling the actions menu closed
         // https://github.com/umbraco/Umbraco-CMS/issues/19761
         // ==========================================================================
-        await umbracoUi.content.clickActionsMenuForContent('Home');
+        await closeEntityActionsMenu(page, umbracoUi, 'Home');
         // ==========================================================================
 
         // Verify dashboard shows 1 lock
@@ -219,7 +220,7 @@ test.describe('Content Lock Dashboard', () => {
         // We are manually closing/toggling the actions menu closed
         // https://github.com/umbraco/Umbraco-CMS/issues/19761
         // ==========================================================================
-        await umbracoUi.content.clickActionsMenuForContent('Home');
+        await closeEntityActionsMenu(page, umbracoUi, 'Home');
         // ==========================================================================
 
         // Open a second browser context as the restricted user (no ContentLock.Unlocker permission)

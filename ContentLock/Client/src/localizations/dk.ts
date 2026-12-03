@@ -22,6 +22,8 @@ export default {
         unlockedMessage: 'Dokumentet er blevet låst op, så andre brugere kan redigere det.',
         bulkUnlockHeader: 'Indhold låst op',
         bulkUnlockMessage: 'Det valgte indhold er blevet låst op',
+        unlockedByOtherHeader: 'Lås fjernet',
+        unlockedByOtherMessage: '{0} har låst denne side op. Dine ændringer er ikke længere beskyttet.',
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
@@ -33,10 +35,10 @@ export default {
         listOfUsers: 'Online Users',
         youLabel: 'Du',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Indhold opdateret',
+        modalContent: 'Denne side er blevet gemt af en anden bruger. Genindlæs for at se den nyeste version.',
+        reload: 'Genindlæs',
     },
     actionCategories: {
         contentLock: "Content Lock"

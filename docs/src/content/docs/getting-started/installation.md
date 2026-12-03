@@ -23,10 +23,11 @@ Install-Package Umbraco.Community.ContentLock
 
 ## First-Run Migration
 
-On the first startup after installing the package, Umbraco automatically runs the ContentLock migration plan (`ContentLockMigrationPlan`). This:
+On the first startup after installing the package, Umbraco automatically runs the ContentLock migration plans (`ContentLockMigrationPlan` and `AutoLockMigrationPlan`). These:
 
-1. **Creates the `ContentLocks` database table** — stores active locks (content key, user key, timestamps).
-2. **Adds the `ContentLock.Unlocker` permission** to the built-in **Administrators** user group.
+1. **Create the `ContentLocks` database table** — stores active locks (content key, user key, timestamps).
+2. **Add the `ContentLock.Unlocker` permission** to the built-in **Administrators** user group.
+3. **Add the [Auto Lock](/features/auto-lock/) columns** to the `ContentLocks` table. They have a plan of their own, so a server still running an older version of the package keeps starting against the same database.
 
 No manual database changes or configuration is required.
 

@@ -8,12 +8,7 @@ export default {
         mainFields: ['browser', 'module', 'main'],
     },
     browsers: [
-        playwrightLauncher({
-            product: 'chromium',
-            launchOptions: {
-                executablePath: '/root/.cache/ms-playwright/chromium-1181/chrome-linux/chrome',
-            },
-        }),
+        playwrightLauncher({ product: 'chromium' }),
     ],
     plugins: [
         esbuildPlugin({

@@ -12,7 +12,7 @@ public interface IContentLockHubEvents
     public Task ReceiveLatestContentLocks(List<ContentLockOverviewItem> currentLocks);
 
     /// <summary>
-    /// Fires when the server receives a lock request from a HTTP API call
+    /// Fires when the server receives a lock request from a HTTP API call or an Auto Lock acquire
     /// And will notify ALL connected clients of the new lock
     /// </summary>
     public Task AddLockToClients(ContentLockOverviewItem lockItem);
@@ -28,6 +28,12 @@ public interface IContentLockHubEvents
     /// </summary>
     /// <param name="contentKeys">Identifies the content items from which the locks will be removed.</param>
     public Task RemoveLocksToClients(IEnumerable<Guid> contentKeys);
+
+    /// <summary>Sent on every unlock, before the removal event, naming the user who unlocked.</summary>
+    public Task ReceiveLockUnlockedByUser(Guid contentKey, string unlockedByName, Guid unlockedByKey);
+
+    /// <summary>Sent when a locked node is saved; changedByKey is the user who saved it.</summary>
+    public Task ReceiveSuggestReload(Guid contentKey, Guid changedByKey);
 
     /// <summary>
     /// This is used for E2E testing purposes only

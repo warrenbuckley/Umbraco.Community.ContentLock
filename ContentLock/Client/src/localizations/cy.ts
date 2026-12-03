@@ -22,6 +22,8 @@
         unlockedMessage: 'Mae\'r ddogfen wedi\'i datgloi i ganiatáu i ddefnyddwyr eraill ei golygu.',
         bulkUnlockHeader: 'Cynnwys wedi\'i Ddatgloi',
         bulkUnlockMessage: 'Mae\'r cynnwys a ddewiswyd wedi\'i ddatgloi\'n llwyddiannus',
+        unlockedByOtherHeader: 'Clo Wedi\'i Dynnu',
+        unlockedByOtherMessage: 'Mae {0} wedi datgloi\'r dudalen hon. Nid yw eich newidiadau wedi\'u diogelu mwyach.',
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
@@ -33,10 +35,10 @@
         listOfUsers: 'Defnyddwyr Ar-lein',
         youLabel: 'Ti',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Cynnwys wedi\'i Ddiweddaru',
+        modalContent: 'Mae\'r dudalen hon wedi\'i chadw gan ddefnyddiwr arall. Ail-lwythwch i weld y fersiwn ddiweddaraf.',
+        reload: 'Ail-lwytho',
     },
     actionCategories: {
         contentLock: "Content Lock"

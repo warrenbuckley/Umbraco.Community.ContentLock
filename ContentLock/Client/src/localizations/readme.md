@@ -42,6 +42,8 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 | contentLockNotification.unlockedMessage  | The document has been unlocked, to allow other users to edit.        |
 | contentLockNotification.bulkUnlockHeader | Content Unlocked                                                     |
 | contentLockNotification.bulkUnlockMessage| The selected content has been unlocked successfully                  |
+| contentLockNotification.unlockedByOtherHeader | Lock Removed                                                     |
+| contentLockNotification.unlockedByOtherMessage | {0} has unlocked this page. Your changes are no longer protected. |
 
 ### User Group Permission
 
@@ -59,11 +61,11 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 | contentLockUsersModal.listOfUsers        | Online Users                                                         |
 | contentLockUsersModal.youLabel           | You                                                                  |
 
-|  Key                                     | Value                                                                                                                                                      |
-|------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| contentUnlockedModal.modalHeader         | Content Unlocked                                                                                                                                           |
-| contentUnlockedModal.modalContent        | The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version |
-| contentUnlockedModal.reload              | Reload                                                                                                                                                     |
+|  Key                                     | Value                                                                    |
+|------------------------------------------|--------------------------------------------------------------------------|
+| contentUpdatedModal.modalHeader          | Content Updated                                                          |
+| contentUpdatedModal.modalContent         | This page was saved by another user. Reload to see the latest version.   |
+| contentUpdatedModal.reload               | Reload                                                                   |
 
 ### Action Categories
 
@@ -119,7 +121,9 @@ export default {
         unlockedHeader: 'Content Unlocked',
         unlockedMessage: 'The document has been unlocked, to allow other users to edit.',
         bulkUnlockHeader: 'Content Unlocked',
-        bulkUnlockMessage: 'The selected content has been unlocked successfully'
+        bulkUnlockMessage: 'The selected content has been unlocked successfully',
+        unlockedByOtherHeader: 'Lock Removed',
+        unlockedByOtherMessage: '{0} has unlocked this page. Your changes are no longer protected.'
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
@@ -131,9 +135,9 @@ export default {
         listOfUsers: 'Online Users',
         youLabel: 'You',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
+    contentUpdatedModal: {
+        modalHeader: 'Content Updated',
+        modalContent: 'This page was saved by another user. Reload to see the latest version.',
         reload: 'Reload',
     },
     actionCategories: {

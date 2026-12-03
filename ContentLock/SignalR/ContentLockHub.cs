@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ContentLock.AutoLock;
 using ContentLock.Interfaces;
 using ContentLock.Notifications;
 using ContentLock.Options;
@@ -8,8 +9,10 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Collections;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Extensions;
@@ -20,6 +23,8 @@ namespace ContentLock.SignalR;
 public class ContentLockHub : Hub<IContentLockHubEvents>
 {
     private readonly IContentLockService _contentLockService;
+    private readonly IAutoLockService _autoLockService;
+    private readonly IAuthorizationService _authorizationService;
     private readonly IOptionsMonitor<ContentLockOptions> _options;
     private readonly IHubContext<ContentLockHub, IContentLockHubEvents> _hubContext;
     private readonly IEventAggregator _eventAggregator;
@@ -47,6 +52,8 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
     public ContentLockHub(
         IContentLockService contentLockService,
+        IAutoLockService autoLockService,
+        IAuthorizationService authorizationService,
         IOptionsMonitor<ContentLockOptions> options,
         IHubContext<ContentLockHub, IContentLockHubEvents> hubContext,
         IEventAggregator eventAggregator,
@@ -54,12 +61,13 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         ILogger<ContentLockHub> logger)
     {
         _contentLockService = contentLockService;
+        _autoLockService = autoLockService;
+        _authorizationService = authorizationService;
         _options = options;
         _hubContext = hubContext;
         _eventAggregator = eventAggregator;
         _userService = userService;
         _logger = logger;
-        _options.OnChange(OnOptionsChanged);
     }
 
     internal async Task PublishCallInitiatedAsync(Guid callerUserKey, string callerUserName, Guid calleeUserKey)
@@ -138,13 +146,6 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         }
     }
 
-    private void OnOptionsChanged(ContentLockOptions options)
-    {
-        // Notify all connected clients of the new options values
-        // As the value has been changed
-        this.Clients.All.ReceiveLatestOptions(options);
-    }
-
     public override async Task<Task> OnConnectedAsync()
     {
         // Adds the new connection (user) to the list of connected users
@@ -163,17 +164,24 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
         var currentUmbUser = this.Context.User?.GetUmbracoIdentity();
         var currentUserKey = currentUmbUser?.GetUserKey();
 
-        if (currentUserKey.HasValue)
+        try
         {
-            // If this user was in a pending ring (caller or callee), cancel and notify the other party
-            await CleanUpPendingRingOnDisconnectAsync(currentUserKey.Value);
+            if (currentUserKey.HasValue)
+            {
+                // If this user was in a pending ring (caller or callee), cancel and notify the other party
+                await CleanUpPendingRingOnDisconnectAsync(currentUserKey.Value);
 
-            // If this user was in an active call, notify the peer and clean up
-            await CleanUpCallOnDisconnectAsync(currentUserKey.Value);
+                // If this user was in an active call, notify the peer and clean up
+                await CleanUpCallOnDisconnectAsync(currentUserKey.Value);
+            }
+
+            await _autoLockService.ReleaseConnectionAsync(this.Context.ConnectionId);
         }
-
-        // Removes the user who is disconnecting
-        await RemoveUserFromListOfConnectedUsersAsync();
+        finally
+        {
+            // Removes the user who is disconnecting
+            await RemoveUserFromListOfConnectedUsersAsync();
+        }
 
         return base.OnDisconnectedAsync(exception);
     }
@@ -319,6 +327,41 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
 
         // Broadcast the updated in-call user list to all connected clients
         await BroadcastInCallUsersAsync();
+    }
+
+    // ── Auto Lock Hub Methods (client → server) ───────────────────────────
+
+    [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
+    public async Task<bool> AcquireAutoLockAsync(Guid contentKey)
+    {
+        var currentUserKey = this.Context.User?.GetUmbracoIdentity()?.GetUserKey();
+        if (!currentUserKey.HasValue) return false;
+
+        var authorization = await _authorizationService.AuthorizeResourceAsync(
+            this.Context.User!,
+            ContentPermissionResource.WithKeys(ActionUpdate.ActionLetter, contentKey),
+            AuthorizationPolicies.ContentPermissionByResource);
+        if (!authorization.Succeeded) return false;
+
+        return await _autoLockService.AcquireAsync(contentKey, currentUserKey.Value, this.Context.ConnectionId);
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
+    public async Task<bool> AutoLockHeartbeatAsync(Guid contentKey)
+    {
+        var currentUserKey = this.Context.User?.GetUmbracoIdentity()?.GetUserKey();
+        if (!currentUserKey.HasValue) return false;
+
+        return await _autoLockService.HeartbeatAsync(contentKey, currentUserKey.Value, this.Context.ConnectionId);
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
+    public async Task ReleaseAutoLockAsync(Guid contentKey)
+    {
+        var currentUserKey = this.Context.User?.GetUmbracoIdentity()?.GetUserKey();
+        if (!currentUserKey.HasValue) return;
+
+        await _autoLockService.ReleaseAsync(contentKey, currentUserKey.Value);
     }
 
     // ── Private Helpers ───────────────────────────────────────────────────

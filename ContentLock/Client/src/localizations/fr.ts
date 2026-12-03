@@ -21,7 +21,9 @@ export default {
         unlockedHeader: 'Contenu déverrouillé',
         unlockedMessage: 'Le document a été déverrouillé pour permettre à d’autres utilisateurs de le modifier.',
         bulkUnlockHeader: 'Contenu déverrouillé',
-        bulkUnlockMessage: 'Le contenu sélectionné a été déverrouillé avec succès'
+        bulkUnlockMessage: 'Le contenu sélectionné a été déverrouillé avec succès',
+        unlockedByOtherHeader: 'Verrou supprimé',
+        unlockedByOtherMessage: '{0} a déverrouillé cette page. Vos modifications ne sont plus protégées.'
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
@@ -33,10 +35,10 @@ export default {
         listOfUsers: 'Utilisateurs en ligne',
         youLabel: 'Toi',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Contenu mis à jour',
+        modalContent: 'Cette page a été enregistrée par un autre utilisateur. Rechargez-la pour voir la dernière version.',
+        reload: 'Recharger',
     },
     actionCategories: {
         contentLock: "Content Lock"

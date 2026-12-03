@@ -1,15 +1,21 @@
 using System.Globalization;
 using Asp.Versioning;
+using ContentLock.Exceptions;
 using ContentLock.Extensions;
 using ContentLock.Interfaces;
 using ContentLock.Models.Backoffice;
 using ContentLock.SignalR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Umbraco.Cms.Api.Common.Builders;
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Web.Common.Authorization;
+using Umbraco.Extensions;
 
 
 namespace ContentLock.Controllers
@@ -22,17 +28,20 @@ namespace ContentLock.Controllers
         private readonly IContentLockService _contentLockService;
         private readonly ILocalizedTextService _localizedTextService;
         private readonly IHubContext<ContentLockHub, IContentLockHubEvents> _contentLockHubContext;
+        private readonly IAuthorizationService _authorizationService;
 
         public ContentLockApiController(
             IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
             IContentLockService contentLockService,
             ILocalizedTextService localizedTextService,
-            IHubContext<ContentLockHub, IContentLockHubEvents> contentLockHubContext)
+            IHubContext<ContentLockHub, IContentLockHubEvents> contentLockHubContext,
+            IAuthorizationService authorizationService)
         {
             _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
             _contentLockService = contentLockService;
             _localizedTextService = localizedTextService;
             _contentLockHubContext = contentLockHubContext;
+            _authorizationService = authorizationService;
         }
 
         [ProducesResponseType(typeof(ContentLockOverviewItem),StatusCodes.Status200OK)]
@@ -44,19 +53,47 @@ namespace ContentLock.Controllers
             var userLang = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Language ?? "en";
             var cultureInfo = new CultureInfo(userLang);
     
-            // Get current info for lock
-            var lockInfo = await _contentLockService.GetLockInfoAsync(key, userKey.Value);
-
-            if(lockInfo.IsLocked && userKey != lockInfo.LockedByKey)
+            var authorization = await _authorizationService.AuthorizeResourceAsync(
+                User,
+                ContentPermissionResource.WithKeys(ActionUpdate.ActionLetter, key),
+                AuthorizationPolicies.ContentPermissionByResource);
+            if (!authorization.Succeeded)
             {
                 return BadRequest(new ProblemDetailsBuilder()
                     .WithTitle(_localizedTextService.Localize("contentLockResponseTitles", "unauthorized", cultureInfo))
-                    .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentAlreadyLocked", cultureInfo))
+                    .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "deniedLock", cultureInfo))
                     .Build());
             }
 
+            IActionResult AlreadyLocked() => BadRequest(new ProblemDetailsBuilder()
+                .WithTitle(_localizedTextService.Localize("contentLockResponseTitles", "unauthorized", cultureInfo))
+                .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentAlreadyLocked", cultureInfo))
+                .Build());
+
+            // Get current info for lock
+            var lockInfo = await _contentLockService.GetLockInfoAsync(key, userKey.Value);
+            if (lockInfo.IsLocked && userKey != lockInfo.LockedByKey)
+            {
+                return AlreadyLocked();
+            }
+
             // Perform lock
-            var lockedContentInfo = await _contentLockService.LockContentAsync(key, userKey.Value);
+            ContentLockOverviewItem lockedContentInfo;
+            try
+            {
+                lockedContentInfo = await _contentLockService.LockContentAsync(key, userKey.Value);
+            }
+            catch (ContentAlreadyLockedException)
+            {
+                return AlreadyLocked();
+            }
+            catch (ContentNotFoundException)
+            {
+                return BadRequest(new ProblemDetailsBuilder()
+                    .WithTitle(_localizedTextService.Localize("contentLockResponseTitles", "notFound", cultureInfo))
+                    .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentNotFound", cultureInfo))
+                    .Build());
+            }
 
             // Use SignalR to send out to ALL clients that node has been locked
             // Then the underlying observable object with the count & array can be updated

@@ -22,6 +22,8 @@ export default {
         unlockedMessage: 'Il documento è stato sbloccato per consentire ad altri utenti di modificarlo.',
         bulkUnlockHeader: 'Contenuto sbloccato',
         bulkUnlockMessage: 'Il contenuto selezionato è stato sbloccato con successo',
+        unlockedByOtherHeader: 'Blocco rimosso',
+        unlockedByOtherMessage: '{0} ha sbloccato questa pagina. Le tue modifiche non sono più protette.',
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
@@ -33,10 +35,10 @@ export default {
         listOfUsers: 'Online Users',
         youLabel: 'Voi',
     },
-    contentUnlockedModal: {
-        modalHeader: 'Content Unlocked',
-        modalContent: 'The content is now unlocked and available for editing, however it may have been modified by another user. Please reload the page to see the latest version',
-        reload: 'Reload',
+    contentUpdatedModal: {
+        modalHeader: 'Contenuto aggiornato',
+        modalContent: 'Questa pagina è stata salvata da un altro utente. Ricaricala per vedere la versione più recente.',
+        reload: 'Ricarica',
     },
     actionCategories: {
         contentLock: "Content Lock"

@@ -9,6 +9,9 @@ namespace ContentLock.Migrations
         {
         }
 
+        // Start from the first step again: other versions of this package save steps this one doesn't know, which fails the boot from Umbraco 17.3, and every step checks what already exists
+        public override bool IgnoreCurrentState => true;
+
         protected override void DefinePlan()
         {
             From(InitialState)

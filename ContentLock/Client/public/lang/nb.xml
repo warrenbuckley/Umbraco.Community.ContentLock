@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="nb" intName="Norwegian (Bokmål)" localName="Norsk (bokmål)" culture="nb-NO">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Ikke tillatt</key>
+    <key alias="notFound">Ikke funnet</key>
+    <key alias="invalidPermission">Mangler tillatelse</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Denne siden er allerede låst av en annen bruker.</key>
+    <key alias="deniedLock">Du har ikke tillatelse til å redigere denne siden, så du kan ikke låse den.</key>
+    <key alias="contentNotFound">Denne siden ble ikke funnet.</key>
+    <key alias="deniedUnlock">Bare brukeren som låste denne siden, eller en bruker med Låsadministrator-tillatelsen, kan låse den opp.</key>
+    <key alias="deniedBulkUnlock">Bare brukere med Låsadministrator-tillatelsen kan låse opp flere sider samtidig.</key>
+  </area>
+</language>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="nl" intName="Dutch (Netherlands)" localName="Nederlands (Nederland)" culture="nl-NL">
+  <area alias="contentLockResponseTitles">
+    <key alias="unauthorized">Niet toegestaan</key>
+    <key alias="notFound">Niet gevonden</key>
+    <key alias="invalidPermission">Ontbrekende rechten</key>
+  </area>
+  <area alias="contentLockResponseDetails">
+    <key alias="contentAlreadyLocked">Deze pagina is al vergrendeld door een andere gebruiker.</key>
+    <key alias="deniedLock">Je hebt geen rechten om deze pagina te bewerken, dus je kunt hem niet vergrendelen.</key>
+    <key alias="contentNotFound">Deze pagina kan niet worden gevonden.</key>
+    <key alias="deniedUnlock">Alleen de gebruiker die deze pagina heeft vergrendeld, of een gebruiker met het Ontgrendelaar-recht, kan hem ontgrendelen.</key>
+    <key alias="deniedBulkUnlock">Alleen gebruikers met het Ontgrendelaar-recht kunnen meerdere pagina's tegelijk ontgrendelen.</key>
+  </area>
+</language>

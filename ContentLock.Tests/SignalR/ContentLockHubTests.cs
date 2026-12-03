@@ -1,8 +1,10 @@
+using ContentLock.AutoLock;
 using ContentLock.Interfaces;
 using ContentLock.Notifications;
 using ContentLock.Options;
 using ContentLock.SignalR;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -36,6 +38,8 @@ public class ContentLockHubTests
 
         var hub = new ContentLockHub(
             contentLockService,
+            Substitute.For<IAutoLockService>(),
+            Substitute.For<IAuthorizationService>(),
             options,
             hubContext,
             eventAggregator,

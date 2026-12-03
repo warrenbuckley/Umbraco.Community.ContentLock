@@ -31,11 +31,15 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
 
     #localize = new UmbLocalizationController(this);
 
+    #handledReloadAt = Date.now();
+    #reloadPromptOpen = false;
+
 	constructor(host: UmbControllerHost) {
 		super(host, CONTENTLOCK_WORKSPACE_CONTEXT.toString());
 
         this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT, (signalRContext) => {
            this.#signalRContext = signalRContext;
+           this.checkContentLockState();
         });
 
         this.consumeContext(UMB_CURRENT_USER_CONTEXT, (currentUserCtx) => {
@@ -50,6 +54,8 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
             this.#docWorkspaceCtx = docWorkspaceCtx;
 
             this.#docWorkspaceCtx?.observe(observeMultiple([this.#docWorkspaceCtx?.unique, this.#docWorkspaceCtx?.variants]), ([unique, variants]) => {
+                // suggestReload replays its last event on every subscribe; only saves after this node was opened may prompt
+                if (unique !== this.#unique) this.#handledReloadAt = Date.now();
                 this.#unique = unique;
                 this.#variants = variants;
                 this.checkContentLockState();
@@ -63,8 +69,36 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
 
         if (this.#signalRContext) {
 
-            let previousState = { isLocked: false, isLockedBySelf: false }; 
-            
+            this.observe(this.#signalRContext.suggestReload, (evt) => {
+                if (!evt || evt.at <= this.#handledReloadAt || evt.contentKey !== this.#unique?.toString()) return;
+                this.#handledReloadAt = evt.at;
+
+                // Never the lock holder: a reload would discard their unsaved edits
+                if (this.#reloadPromptOpen || this.getIsLockedBySelf()) return;
+                if (evt.changedByKey?.toLowerCase() === this.#currentUserKey?.toLowerCase()) return;
+
+                this.#reloadPromptOpen = true;
+                umbOpenModal(this, UMB_CONFIRM_MODAL, {
+                    data: {
+                        headline: this.#localize.term('contentUpdatedModal_modalHeader'),
+                        content: this.#localize.term('contentUpdatedModal_modalContent'),
+                        color: 'positive',
+                        confirmLabel: this.#localize.term('contentUpdatedModal_reload'),
+                    }
+                })
+                .then(async () => {
+                    // This will reload the entire page, so the user can see the latest version of the content
+                    // Might be nice if we can just ask a context to reload the node or something?
+
+                    // There is reload on Workspace context
+                    if (this.#unique?.toString() === evt.contentKey) await this.#docWorkspaceCtx?.reload();
+                })
+                .catch(() => {
+                    // Do nothing if the user cancels the modal or presses escape etc
+                })
+                .finally(() => { this.#reloadPromptOpen = false; });
+            }, 'contentLockSuggestReload');
+
             // Observe the 3 states from the SignalR context
             // isLocked: boolean - Is the item locked by anyone
             // isLockedBySelf: boolean - Is the item locked by the current user
@@ -73,7 +107,7 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
                 this.#signalRContext.isNodeLocked(this.#unique.toString()),
                 this.#signalRContext.isNodeLockedByMe(this.#unique.toString(), this.#currentUserKey),
                 this.#signalRContext.getLock(this.#unique.toString())
-            ]), async ([isLocked, isLockedBySelf, lockInfo]) => {
+            ]), ([isLocked, isLockedBySelf, lockInfo]) => {
 
                 // Set the observables
                 this.setIsLocked(isLocked);
@@ -109,33 +143,7 @@ export class ContentLockWorkspaceContext extends UmbContextBase {
                     this.#docWorkspaceCtx?.readOnlyGuard.removeRules(ruleKeys);
                 }
 
-                // If previously the page was locked by someone else, we can alert the user its now unlocked
-                if (previousState.isLocked && !previousState.isLockedBySelf && !isLocked && !isLockedBySelf) {
-                    umbOpenModal(this, UMB_CONFIRM_MODAL,
-                        {
-                            data: {
-                                headline: this.#localize.term('contentUnlockedModal_modalHeader'),
-                                content: this.#localize.term('contentUnlockedModal_modalContent'),
-                                color: "positive",
-                                confirmLabel: this.#localize.term('contentUnlockedModal_reload'),
-                            }
-                        }
-                    )
-                    .then(async () => {
-                        // This will reload the entire page, so the user can see the latest version of the content
-                        // Might be nice if we can just ask a context to reload the node or something?
-
-                        // There is reload on Workspace context
-                        await this.#docWorkspaceCtx?.reload();
-                    })
-                    .catch(() => {
-                        // Do nothing if the user cancels the modal or presses escape etc
-                    });
-                }
-
-                // Update the previous state
-                previousState = { isLocked, isLockedBySelf };
-            });
+            }, 'contentLockLockState');
         }
     }
     

@@ -35,6 +35,13 @@ export default class ContentLockSignalrContext extends UmbContextBase
     // Tracks which users are currently in an active WebRTC call (by user key)
     #inCallUserKeys = new UmbArrayState<string>([], (item) => item);
 
+    // 'at' keeps identical repeated events distinct (a state only emits changes) and lets observers skip replays
+    #lockUnlockedByUser = new UmbObjectState<{ contentKey: string; unlockedByName: string; unlockedByKey: string; at: number } | undefined>(undefined);
+    public lockUnlockedByUser = this.#lockUnlockedByUser.asObservable();
+
+    #suggestReload = new UmbObjectState<{ contentKey: string; changedByKey: string; at: number } | undefined>(undefined);
+    public suggestReload = this.#suggestReload.asObservable();
+
     // Used to store the options for the content lock package
     // Sets the default values for the options
     #contentLockOptions = new UmbObjectState<ContentLockOptions>(
@@ -59,6 +66,10 @@ export default class ContentLockSignalrContext extends UmbContextBase
                     ringbackSound: '/App_Plugins/ContentLock/sounds/ringtone.mp3',
                     ringSound: '/App_Plugins/ContentLock/sounds/ringtone.mp3',
                 }
+            },
+            autoLock: {
+                enable: false,
+                heartbeatSeconds: 60,
             }
         });
 
@@ -102,6 +113,8 @@ export default class ContentLockSignalrContext extends UmbContextBase
 
     // The individual options as observables
     public EnableWebRTC = this.#contentLockOptions.asObservablePart(options => options.webRTC.enable);
+    public EnableAutoLock = this.#contentLockOptions.asObservablePart(options => options.autoLock.enable);
+    public AutoLockHeartbeatSeconds = this.#contentLockOptions.asObservablePart(options => options.autoLock.heartbeatSeconds);
     public EnableOnlineUsers = this.#contentLockOptions.asObservablePart(options => options.onlineUsers.enable);
     public EnableSounds = this.#contentLockOptions.asObservablePart(options => options.onlineUsers.sounds.enable);
     public LoginSound = this.#contentLockOptions.asObservablePart(options => options.onlineUsers.sounds.loginSound);
@@ -234,6 +247,14 @@ export default class ContentLockSignalrContext extends UmbContextBase
                     // Reload tree item - will fetch from server again and thus remove the Locked Flag/Sign info
                     this.#emitReloadTreeEvent(key);
                 }
+            });
+
+            this.signalrConnection.on('ReceiveLockUnlockedByUser', (contentKey: string, unlockedByName: string, unlockedByKey: string) => {
+                this.#lockUnlockedByUser.setValue({ contentKey, unlockedByName, unlockedByKey, at: Date.now() });
+            });
+
+            this.signalrConnection.on('ReceiveSuggestReload', (contentKey: string, changedByKey: string) => {
+                this.#suggestReload.setValue({ contentKey, changedByKey, at: Date.now() });
             });
 
             // Purely for E2E tests only SignalR server will send out a 'RemoveAllLocksToClients'

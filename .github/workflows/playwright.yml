@@ -34,6 +34,22 @@ jobs:
         path: ContentLock.Tests/TestResults/test-results.trx
         retention-days: 30
 
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+
+    - name: Install npm dependencies for Content Lock Client
+      run: npm ci
+      working-directory: 'ContentLock/Client'
+
+    - name: Install Chromium for Content Lock Client tests
+      run: npx playwright install --with-deps --only-shell chromium
+      working-directory: 'ContentLock/Client'
+
+    - name: Run Content Lock Client unit tests
+      run: npm test
+      working-directory: 'ContentLock/Client'
+
   e2e-tests:
     name: Playwright E2E Tests
     needs: unit-tests

@@ -1,4 +1,4 @@
-import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
+import { UMB_DOCUMENT_ENTITY_TYPE, UMB_DOCUMENT_USER_PERMISSION_CONDITION_ALIAS, UMB_USER_PERMISSION_DOCUMENT_UPDATE } from "@umbraco-cms/backoffice/document";
 import { LockDocumentEntityAction } from "./lock.document.entityaction";
 import { UnlockDocumentEntityAction } from "./unlock.document.entityaction";
 import { CONTENTLOCK_SHOW_LOCK_CONDITION_ALIAS } from "../conditions/ShowLock.Condition";
@@ -20,6 +20,10 @@ export const manifests: Array<UmbExtensionManifest> = [
     conditions: [
       {
         alias: CONTENTLOCK_SHOW_LOCK_CONDITION_ALIAS // Node is unlocked
+      },
+      {
+        alias: UMB_DOCUMENT_USER_PERMISSION_CONDITION_ALIAS,
+        allOf: [UMB_USER_PERMISSION_DOCUMENT_UPDATE]
       },
       {
         alias: "Umb.Condition.EntityIsNotTrashed"

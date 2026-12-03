@@ -24,6 +24,7 @@
     "cross-env": "^10.1.0",
     "msw": "^2.12.14",
     "node-fetch": "^3.3.2",
+    "playwright": "^1.65.1",
     "typescript": "^6.0.2",
     "vite": "^8.0.5"
   },

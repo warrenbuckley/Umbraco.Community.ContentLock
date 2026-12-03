@@ -2,57 +2,52 @@ import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { UmbConditionConfigBase, UmbConditionControllerArguments, UmbExtensionCondition } from "@umbraco-cms/backoffice/extension-api";
 import { UmbConditionBase } from '@umbraco-cms/backoffice/extension-registry';
 import { observeMultiple } from '@umbraco-cms/backoffice/observable-api';
-import { UMB_ENTITY_CONTEXT, UmbEntityUnique } from '@umbraco-cms/backoffice/entity';
-import { CONTENTLOCK_SIGNALR_CONTEXT } from '../globalContexts/contentlock.signalr.context';
-import { UMB_CURRENT_USER_CONTEXT } from '@umbraco-cms/backoffice/current-user';
- 
+import { UMB_ENTITY_CONTEXT, UmbEntityContext } from '@umbraco-cms/backoffice/entity';
+import { filter, switchMap } from '@umbraco-cms/backoffice/external/rxjs';
+import ContentLockSignalrContext, { CONTENTLOCK_SIGNALR_CONTEXT } from '../globalContexts/contentlock.signalr.context';
+import { UMB_CURRENT_USER_CONTEXT, UmbCurrentUserContext } from '@umbraco-cms/backoffice/current-user';
+
 export default class ShowUnlockCondition extends UmbConditionBase<UmbConditionConfigBase> implements UmbExtensionCondition
 {
-    #documentUnique?: UmbEntityUnique;
-    #currentUser?: string;
+    #entityCtx?: UmbEntityContext;
+    #currentUserCtx?: UmbCurrentUserContext;
+    #signalRCtx?: ContentLockSignalrContext;
 
     constructor(host: UmbControllerHost, args: UmbConditionControllerArguments<UmbConditionConfigBase>) {
         super(host, args);
 
-        this.consumeContext(UMB_ENTITY_CONTEXT,(entityCtx) => {
-            this.observe(entityCtx?.unique, (unique) => {
-                this.#documentUnique = unique;
-            });
+        this.consumeContext(UMB_ENTITY_CONTEXT, (entityCtx) => {
+            this.#entityCtx = entityCtx;
+            this.#observeLockState();
         });
 
-        this.consumeContext(UMB_CURRENT_USER_CONTEXT,(currentUserCtx) => {
-            this.observe(currentUserCtx?.unique, (currentUserUnique) => {
-                this.#currentUser = currentUserUnique;
-            });
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, (currentUserCtx) => {
+            this.#currentUserCtx = currentUserCtx;
+            this.#observeLockState();
         });
 
-        this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT , (signalRCtx) => {
-            if (!signalRCtx) {
-                console.warn('SignalR context is not available.');
-                return;
-            }
-
-            if(!this.#documentUnique) {
-                console.warn('Entity unique is not available.');
-                return;
-            }
-
-            if(!this.#currentUser) {
-                console.warn('Current User unique is not available.');
-                return;
-            }
-
-            this.observe(observeMultiple([signalRCtx.isNodeLocked(this.#documentUnique?.toString()), signalRCtx.isNodeLockedByMe(this.#documentUnique?.toString(), this.#currentUser)]), ([isNodeLocked, isLockedBySelf]) => {
-                if(isNodeLocked && isLockedBySelf){
-                    // Node is locked by self - show the unlock action
-                    this.permitted = true;
-                }
-                else {
-                    // Otherwise we hide/remove it
-                    this.permitted = false;
-                }
-            });
+        this.consumeContext(CONTENTLOCK_SIGNALR_CONTEXT, (signalRCtx) => {
+            this.#signalRCtx = signalRCtx;
+            this.#observeLockState();
         });
+    }
+
+    #observeLockState() {
+        const signalRCtx = this.#signalRCtx;
+        if (!this.#entityCtx || !this.#currentUserCtx || !signalRCtx) return;
+
+        this.observe(
+            observeMultiple([this.#entityCtx.unique, this.#currentUserCtx.unique]).pipe(
+                filter(([documentUnique, currentUserUnique]) => !!documentUnique && !!currentUserUnique),
+                switchMap(([documentUnique, currentUserUnique]) => signalRCtx.isNodeLockedByMe(documentUnique!.toString(), currentUserUnique!))
+            ),
+            (isLockedByMe) => {
+                // Node is locked by self - show the unlock action
+                // Otherwise we hide/remove it
+                this.permitted = isLockedByMe;
+            },
+            'contentLockShowUnlockObserver'
+        );
     }
 }
 
