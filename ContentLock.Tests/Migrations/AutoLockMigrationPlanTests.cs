@@ -2,8 +2,6 @@ using ContentLock.Migrations;
 using ContentLock.Migrations.v2;
 using ContentLock.Models.Database;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Umbraco.Cms.Infrastructure.Migrations;
 using Xunit;
@@ -13,8 +11,6 @@ namespace ContentLock.Tests.Migrations;
 public class AutoLockMigrationPlanTests
 {
     private static readonly string[] AllColumns = ["ContentKey", "UserKey", "LockedAtDate", "IsAutoLock", "AutoLockConnectionId", "AutoLockLastActivity"];
-
-    private static AutoLockMigrationPlan Plan(ILogger<AutoLockMigrationPlan>? logger = null) => new(logger ?? NullLogger<AutoLockMigrationPlan>.Instance);
 
     private static async Task RunStepsAsync(SqliteContentLocks schema)
     {
@@ -29,7 +25,7 @@ public class AutoLockMigrationPlanTests
     [Fact]
     public void Plan_BelongsToTheContentLockPackageUnderItsOwnName()
     {
-        var plan = Plan();
+        var plan = new AutoLockMigrationPlan();
 
         plan.Validate();
         plan.PackageName.Should().Be("Umbraco.Community.ContentLock");
@@ -38,13 +34,8 @@ public class AutoLockMigrationPlanTests
     }
 
     [Fact]
-    public void UnknownState_LogsAWarningInsteadOfFailingTheBoot()
-    {
-        var logger = Substitute.For<ILogger<AutoLockMigrationPlan>>();
-
-        Plan(logger).Invoking(plan => plan.ThrowOnUnknownInitialState("ContentLock.AutoLock.FromANewerVersion")).Should().NotThrow();
-        logger.Received(1).Log(LogLevel.Warning, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>());
-    }
+    public async Task Upgrade_FromAStepANewerVersionSaved_RunsEveryStepAgain()
+        => (await ContentLockMigrationPlanTests.UpgradeStartStateAsync(new AutoLockMigrationPlan(), "ContentLock.AutoLock.FromANewerVersion")).Should().Be(string.Empty);
 
     [Fact]
     public async Task Steps_WithoutTable_CreateItWithEveryColumn()
@@ -78,5 +69,25 @@ public class AutoLockMigrationPlanTests
         await RunStepsAsync(schema);
 
         schema.Columns().Should().BeEquivalentTo(AllColumns);
+    }
+
+    [Fact]
+    public async Task AddIsAutoLockColumn_WithTheColumnPresent_LeavesTheTransactionItRunsInCommittable()
+    {
+        using var schema = new SqliteContentLocks();
+        var contentKey = Guid.NewGuid();
+        using (var database = schema.OpenDatabase())
+        {
+            var context = Substitute.For<IMigrationContext>();
+            context.Database.Returns(database);
+            context.SqlContext.Returns(database.SqlContext);
+
+            database.BeginTransaction();
+            await new AddIsAutoLockColumn(context).RunAsync();
+            database.Insert(new ContentLocks { ContentKey = contentKey, UserKey = Guid.NewGuid(), LockedAtDate = DateTime.UtcNow });
+            database.CompleteTransaction();
+        }
+
+        schema.Rows().Should().ContainSingle(row => row.ContentKey == contentKey);
     }
 }

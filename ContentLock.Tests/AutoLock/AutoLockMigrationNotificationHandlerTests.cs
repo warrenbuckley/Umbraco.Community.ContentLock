@@ -1,6 +1,5 @@
 using ContentLock.AutoLock;
 using ContentLock.Migrations;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Umbraco.Cms.Infrastructure.Migrations;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
@@ -20,7 +19,7 @@ public class AutoLockMigrationNotificationHandlerTests
     [Fact]
     public void AutoLockPlanExecuted_RechecksTheAutoLockColumns()
     {
-        new AutoLockMigrationNotificationHandler(_repository).Handle(Executed(new AutoLockMigrationPlan(NullLogger<AutoLockMigrationPlan>.Instance)));
+        new AutoLockMigrationNotificationHandler(_repository).Handle(Executed(new AutoLockMigrationPlan()));
 
         _repository.Received(1).RecheckAutoLockColumns();
     }
@@ -31,7 +30,7 @@ public class AutoLockMigrationNotificationHandlerTests
         var handler = new AutoLockMigrationNotificationHandler(_repository);
 
         handler.Handle(Executed(new MigrationPlan("Other")));
-        handler.Handle(Executed(new ContentLockMigrationPlan(NullLogger<ContentLockMigrationPlan>.Instance)));
+        handler.Handle(Executed(new ContentLockMigrationPlan()));
 
         _repository.DidNotReceive().RecheckAutoLockColumns();
     }

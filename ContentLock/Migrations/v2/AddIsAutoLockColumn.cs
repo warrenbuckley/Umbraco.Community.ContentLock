@@ -15,8 +15,9 @@ public class AddIsAutoLockColumn(IMigrationContext context) : AsyncMigrationBase
         }
 
         const string columnName = "IsAutoLock";
-        var hasColumn = Context.SqlContext.SqlSyntax.GetColumnsInSchema(Context.Database)
-            .Any(c => c.TableName == ContentLocks.TableName && c.ColumnName == columnName);
+        // Read every column: SQLite completes its schema transaction only at the end, and an early stop rolls back the migration
+        var hasColumn = Context.SqlContext.SqlSyntax.GetColumnsInSchema(Context.Database).ToList()
+            .Exists(c => c.TableName == ContentLocks.TableName && c.ColumnName == columnName);
 
         if (hasColumn is false)
         {

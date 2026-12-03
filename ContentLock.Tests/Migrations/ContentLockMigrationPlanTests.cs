@@ -1,9 +1,11 @@
 using ContentLock.Migrations;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Umbraco.Cms.Core.Migrations;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Infrastructure.Migrations;
+using Umbraco.Cms.Infrastructure.Migrations.Upgrade;
 using Xunit;
 
 namespace ContentLock.Tests.Migrations;
@@ -13,7 +15,7 @@ public class ContentLockMigrationPlanTests
     [Fact]
     public void Plan_FinalState()
     {
-        var plan = new ContentLockMigrationPlan(NullLogger<ContentLockMigrationPlan>.Instance);
+        var plan = new ContentLockMigrationPlan();
 
         plan.Validate();
         plan.Name.Should().Be("Umbraco.Community.ContentLock");
@@ -23,20 +25,20 @@ public class ContentLockMigrationPlanTests
     [Theory]
     [InlineData("ContentLock.AddIsAutoLockColumn")]
     [InlineData("ContentLock.AddAutoLockActivityColumns")]
-    public void Plan_TakesEarlierAutoLockStatesBackToTheOriginalFinalState(string state)
+    [InlineData("ContentLock.FromANewerVersion")]
+    public async Task Upgrade_FromAStepAnotherVersionSaved_RunsEveryStepAgain(string savedState)
+        => (await UpgradeStartStateAsync(new ContentLockMigrationPlan(), savedState)).Should().Be(string.Empty);
+
+    internal static async Task<string> UpgradeStartStateAsync(MigrationPlan plan, string savedState)
     {
-        var transition = new ContentLockMigrationPlan(NullLogger<ContentLockMigrationPlan>.Instance).Transitions[state]!;
+        var keyValues = Substitute.For<IKeyValueService>();
+        keyValues.GetValue($"Umbraco.Core.Upgrader.State+{plan.Name}").Returns(savedState);
+        var executor = Substitute.For<IMigrationPlanExecutor>();
+        executor.ExecutePlanAsync(plan, Arg.Any<string>())
+            .Returns(call => new ExecutedMigrationPlan(plan, call.ArgAt<string>(1), plan.FinalState, true, []));
 
-        transition.TargetState.Should().Be("ContentLock.AddUserPermissionToAdmins");
-        transition.MigrationType.Should().Be(typeof(NoopMigration));
-    }
+        await new Upgrader(plan).ExecuteAsync(executor, Substitute.For<ICoreScopeProvider>(), keyValues);
 
-    [Fact]
-    public void UnknownState_LogsAWarningInsteadOfFailingTheBoot()
-    {
-        var logger = Substitute.For<ILogger<ContentLockMigrationPlan>>();
-
-        new ContentLockMigrationPlan(logger).Invoking(plan => plan.ThrowOnUnknownInitialState("ContentLock.FromANewerVersion")).Should().NotThrow();
-        logger.Received(1).Log(LogLevel.Warning, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>());
+        return (string)executor.ReceivedCalls().Single().GetArguments()[1]!;
     }
 }
