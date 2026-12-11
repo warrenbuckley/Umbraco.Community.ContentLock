@@ -7,9 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Clean" Version="8.0.1" />
-    <PackageReference Include="Umbraco.Cms" Version="18.0.0" />
-    <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="18.0.0" />
+    <PackageReference Include="Clean" Version="8.0.2" />
+    <PackageReference Include="Umbraco.Cms" Version="18.4.0" />
+    <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="18.4.0" />
+
+    <!-- Pin patched version of a transitive dependency (via OpenIddict) for CVE-2026-128145 (GHSA-jhxf-6qff-p2jg).
+         Remove once Umbraco.Cms brings in 10.0.16 or later itself. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

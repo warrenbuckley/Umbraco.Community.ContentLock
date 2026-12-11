@@ -10,7 +10,7 @@ const swaggerUrl = process.argv[2];
 if (swaggerUrl === undefined) {
   console.error(chalk.red(`ERROR: Missing URL to OpenAPI spec`));
   console.error(`Please provide the URL to the OpenAPI spec as the first argument found in ${chalk.yellow('package.json')}`);
-  console.error(`Example: node generate-openapi.js ${chalk.yellow('https://localhost:44331/umbraco/openapi/REPLACE_ME.json')}`);
+  console.error(`Example: node generate-openapi.js ${chalk.yellow('https://localhost:44331/umbraco/swagger/REPLACE_ME/swagger.json')}`);
   process.exit();
 }
 
@@ -39,9 +39,14 @@ fetch(swaggerUrl).then(response => {
     plugins:[
       ...defaultPlugins,
       {
-        asClass: true,
-        classNameBuilder: '{{name}}Service',
         name: '@hey-api/sdk',
+        // One class per OpenAPI tag with static methods, e.g. ContentLockService.lockContent()
+        // (replaces the deprecated asClass + classNameBuilder options with identical output).
+        // Note: strategy 'single' would generate instance methods instead, breaking existing calls.
+        operations: {
+          strategy: 'byTags',
+          containerName: '{{name}}Service',
+        },
       },
     ],
   });
