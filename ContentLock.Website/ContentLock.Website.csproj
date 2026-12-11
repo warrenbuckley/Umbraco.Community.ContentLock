@@ -10,6 +10,10 @@
     <PackageReference Include="Clean" Version="7.0.8" />
     <PackageReference Include="Umbraco.Cms" Version="17.9.0" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="17.9.0" />
+
+    <!-- Pin patched version of a transitive dependency (via OpenIddict) for CVE-2026-128145 (GHSA-jhxf-6qff-p2jg).
+         Remove once Umbraco.Cms brings in 10.0.16 or later itself. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,12 +24,6 @@
   <ItemGroup>
     <!-- Opt-in to app-local ICU to ensure consistent globalization APIs across different platforms -->
     <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
-
-    <!-- Pin patched version of a transitive dependency (via OpenIddict) for CVE-2026-128145 (GHSA-jhxf-6qff-p2jg).
-
-         Remove once Umbraco.Cms brings in 10.0.16 or later itself. -->
-
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="72.1.0.3" Condition="$(RuntimeIdentifier.StartsWith('linux')) or $(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and !$([MSBuild]::IsOSPlatform('osx')))" />
   </ItemGroup>
 

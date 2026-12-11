@@ -8,7 +8,7 @@ export default {
         mainFields: ['browser', 'module', 'main'],
     },
     browsers: [
-        // Uses the Chromium that Playwright manages (install with `npx playwright install chromium`)
+        // Uses the Chromium that Playwright manages (install with `npm run test:install-browsers`)
         playwrightLauncher({ product: 'chromium' }),
     ],
     plugins: [
