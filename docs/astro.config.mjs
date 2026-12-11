@@ -7,6 +7,8 @@ import Icons from 'unplugin-icons/vite'
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://warrenbuckley.github.io/Umbraco.Community.ContentLock',
+	// Links inside Markdown/MDX content must include this base, e.g. [Install](/Umbraco.Community.ContentLock/getting-started/installation/)
+	// (Astro does not add it to content links). `npm run check-links` enforces this before every build.
 	base: '/Umbraco.Community.ContentLock',
 	integrations: [
 		starlight({
@@ -25,7 +27,7 @@ export default defineConfig({
 				{ icon: 'heart', label: 'Sponsor', href: 'https://github.com/sponsors/warrenbuckley' },
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/warrenbuckley/Umbraco.Community.ContentLock' }
 			],
-			editLink: { baseUrl: 'https://github.com/warrenbuckley/Umbraco.Community.ContentLock/edit/main/docs/' },
+			editLink: { baseUrl: 'https://github.com/warrenbuckley/Umbraco.Community.ContentLock/edit/v17/dev/docs/' },
 			credits: true,
 			sidebar: [
 				{

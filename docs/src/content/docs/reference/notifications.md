@@ -18,7 +18,7 @@ ContentLock publishes standard Umbraco `INotification` events so you can react t
 
 ## Call Notifications
 
-These mirror the WebRTC call lifecycle already broadcast over SignalR (see [SignalR Events](/reference/signalr-events/)).
+These mirror the WebRTC call lifecycle already broadcast over SignalR (see [SignalR Events](/Umbraco.Community.ContentLock/reference/signalr-events/)).
 
 | Notification | Published From | Payload |
 |---|---|---|

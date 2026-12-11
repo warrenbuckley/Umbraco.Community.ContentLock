@@ -121,5 +121,5 @@ ContentLock__WebRTC__TurnServer__Cloudflare__ApiToken=your-api-token
 
 ## Related
 
-- [Online Users Configuration](/configuration/online-users/) — sounds deep-dive
-- [WebRTC Configuration](/configuration/webrtc/) — TURN server setup guide
+- [Online Users Configuration](/Umbraco.Community.ContentLock/configuration/online-users/) — sounds deep-dive
+- [WebRTC Configuration](/Umbraco.Community.ContentLock/configuration/audio-calling/) — TURN server setup guide
