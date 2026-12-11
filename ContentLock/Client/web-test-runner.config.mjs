@@ -8,12 +8,8 @@ export default {
         mainFields: ['browser', 'module', 'main'],
     },
     browsers: [
-        playwrightLauncher({
-            product: 'chromium',
-            launchOptions: {
-                executablePath: '/root/.cache/ms-playwright/chromium-1181/chrome-linux/chrome',
-            },
-        }),
+        // Uses the Chromium that Playwright manages (install with `npx playwright install chromium`)
+        playwrightLauncher({ product: 'chromium' }),
     ],
     plugins: [
         esbuildPlugin({
