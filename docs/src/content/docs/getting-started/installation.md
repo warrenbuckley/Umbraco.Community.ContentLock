@@ -64,11 +64,11 @@ ContentLock works out of the box with default settings. If you want to customise
 }
 ```
 
-See the [Configuration Overview](/configuration/overview/) for all available options.
+See the [Configuration Overview](/Umbraco.Community.ContentLock/configuration/overview/) for all available options.
 
 ---
 
 ## Next Steps
 
-- [Quick Start](/getting-started/quick-start/) — lock your first node
-- [Configuration Overview](/configuration/overview/) — full settings reference
+- [Quick Start](/Umbraco.Community.ContentLock/getting-started/quick-start/) — lock your first node
+- [Configuration Overview](/Umbraco.Community.ContentLock/configuration/overview/) — full settings reference
