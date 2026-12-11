@@ -14,18 +14,10 @@ export type ContentLockOverviewItem = {
     lockedAtDate: string;
 };
 
-export type EventMessageTypeModel = 'Default' | 'Info' | 'Error' | 'Success' | 'Warning';
-
 export type IceServerResponse = {
     urls: Array<string>;
     username?: string | null;
     credential?: string | null;
-};
-
-export type NotificationHeaderModel = {
-    message: string;
-    category: string;
-    type: EventMessageTypeModel;
 };
 
 export type ProblemDetails = {
@@ -34,7 +26,7 @@ export type ProblemDetails = {
     status?: number | null;
     detail?: string | null;
     instance?: string | null;
-    [key: string]: unknown | string | null | string | null | number | null | string | null | string | null | undefined;
+    [key: string]: unknown;
 };
 
 export type BulkUnlockData = {

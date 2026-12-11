@@ -39,9 +39,14 @@ fetch(swaggerUrl).then(response => {
     plugins:[
       ...defaultPlugins,
       {
-        asClass: true,
-        classNameBuilder: '{{name}}Service',
         name: '@hey-api/sdk',
+        // One class per OpenAPI tag with static methods, e.g. ContentLockService.lockContent()
+        // (replaces the deprecated asClass + classNameBuilder options with identical output).
+        // Note: strategy 'single' would generate instance methods instead, breaking existing calls.
+        operations: {
+          strategy: 'byTags',
+          containerName: '{{name}}Service',
+        },
       },
     ],
   });
