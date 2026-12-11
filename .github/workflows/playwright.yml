@@ -34,6 +34,28 @@ jobs:
         path: ContentLock.Tests/TestResults/test-results.trx
         retention-days: 30
 
+  client-tests:
+    name: Client Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ContentLock/Client
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+
+    - name: Install npm dependencies
+      run: npm ci
+
+    - name: Install Playwright Chromium
+      run: npm run test:install-browsers -- --with-deps
+
+    - name: Run client unit tests (web-test-runner)
+      run: npm test
+
   e2e-tests:
     name: Playwright E2E Tests
     needs: unit-tests
