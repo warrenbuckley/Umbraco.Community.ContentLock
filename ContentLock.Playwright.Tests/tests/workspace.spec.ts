@@ -2,6 +2,7 @@ import * as path from 'path';
 import { test } from '../code/base';
 import { ConstantHelper } from '@umbraco-cms/acceptance-test-helpers';
 import { expect } from '@playwright/test';
+import { closeActionsMenu } from '../code/actionsMenu';
 
 const warrenAuthFile = path.join(__dirname, '../playwright/.auth/user.json');
 const restrictedAuthFile = path.join(__dirname, '../playwright/.auth/restricted-user.json');
@@ -29,12 +30,8 @@ async function lockHomeNode(page: any, umbracoUi: any): Promise<string> {
     const lockResponse = await lockResponsePromise;
     const lockData = await lockResponse.json();
 
-    // TODO: Remove this when bug is fixed that entity action will close the menu
-    // We are manually closing/toggling the actions menu closed
-    // https://github.com/umbraco/Umbraco-CMS/issues/19761
-    // ==========================================================================
-    await umbracoUi.content.clickActionsMenuForContent('Home');
-    // ==========================================================================
+    // Make sure the actions menu is closed (see closeActionsMenu for why)
+    await closeActionsMenu(page);
 
     return lockData.key as string;
 }
