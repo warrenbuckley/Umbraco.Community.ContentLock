@@ -128,6 +128,24 @@ public class ContentLockOptionsBroadcasterTests
         hubReferences.Should().OnlyContain(r => !r.IsAlive);
     }
 
+    [Fact]
+    public void OptionsChange_AfterHubsDisposed_DoesNotThrowAndLaterListenersStillRun()
+    {
+        var (monitor, provider) = CreateOptionsMonitor();
+        CreateHubs(monitor, count: 3);
+
+        // A listener registered after the hubs, e.g. a TURN credential provider evicting its cache.
+        // Previously a disposed hub's OnChange callback threw ObjectDisposedException,
+        // which stopped any later listeners from running.
+        var laterListenerCalls = 0;
+        using var subscription = monitor.OnChange(_ => laterListenerCalls++);
+
+        var act = () => provider.Reload();
+
+        act.Should().NotThrow();
+        laterListenerCalls.Should().Be(1);
+    }
+
     // Creates hubs the way SignalR does (one per invocation) without holding strong references,
     // kept in a separate non-inlined method so the JIT does not extend their lifetime
     [MethodImpl(MethodImplOptions.NoInlining)]
