@@ -6,7 +6,7 @@ description: Peer-to-peer WebRTC audio calls between backoffice editors.
 ContentLock includes a built-in peer-to-peer audio calling feature so backoffice editors can talk to each other without leaving Umbraco. Calls use **WebRTC** — a browser-native technology — meaning no external meeting software is required. Most connections work with no server configuration at all.
 
 :::note[Prerequisite]
-Audio Calling requires the [Online Users](/features/online-users/) feature to be enabled.
+Audio Calling requires the [Online Users](/Umbraco.Community.ContentLock/features/online-users/) feature to be enabled.
 :::
 
 ---
@@ -83,7 +83,7 @@ ContentLock supports three TURN server providers:
 | **Twilio** | [Twilio Network Traversal Service](https://www.twilio.com/en-us/stun-turn) — pay-as-you-go |
 | **Metered** | [Metered TURN](https://www.metered.ca/stun-turn) — free tier (20 GB/month) |
 
-See [Audio Calling Configuration](/configuration/audio-calling/) for setup instructions.
+See [Audio Calling Configuration](/Umbraco.Community.ContentLock/configuration/audio-calling/) for setup instructions.
 
 ---
 
@@ -101,7 +101,7 @@ Both sounds use the same bundled ringtone by default:
 
 <audio controls src="/Umbraco.Community.ContentLock/sounds/ringtone.mp3" />
 
-Unlike the [Online Users sound notifications](/features/online-users/#sound-notifications), there is no separate enable/disable toggle for call sounds — they play whenever a call event occurs. To silence them, point the paths to a silent audio file via `WebRTC.Sounds.RingSound` and `WebRTC.Sounds.RingbackSound`. See [WebRTC Configuration](/configuration/webrtc/) for details.
+Unlike the [Online Users sound notifications](/Umbraco.Community.ContentLock/features/online-users/#sound-notifications), there is no separate enable/disable toggle for call sounds — they play whenever a call event occurs. To silence them, point the paths to a silent audio file via `WebRTC.Sounds.RingSound` and `WebRTC.Sounds.RingbackSound`. See [WebRTC Configuration](/Umbraco.Community.ContentLock/configuration/audio-calling/) for details.
 
 ---
 
@@ -125,5 +125,5 @@ This change is applied **without restarting the application** — it is pushed t
 
 ## Related
 
-- [WebRTC Configuration](/configuration/webrtc/) — TURN servers, ring timeout, custom sounds
-- [Online Users](/features/online-users/) — user presence required for calling
+- [WebRTC Configuration](/Umbraco.Community.ContentLock/configuration/audio-calling/) — TURN servers, ring timeout, custom sounds
+- [Online Users](/Umbraco.Community.ContentLock/features/online-users/) — user presence required for calling

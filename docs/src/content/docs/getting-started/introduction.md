@@ -62,5 +62,5 @@ Every lock and unlock action is recorded in Umbraco's built-in audit log, visibl
 
 ## Next Steps
 
-- [Install ContentLock](/getting-started/installation/) via NuGet
-- [Quick Start](/getting-started/quick-start/) — lock your first node in 3 steps
+- [Install ContentLock](/Umbraco.Community.ContentLock/getting-started/installation/) via NuGet
+- [Quick Start](/Umbraco.Community.ContentLock/getting-started/quick-start/) — lock your first node in 3 steps
