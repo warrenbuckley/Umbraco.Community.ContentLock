@@ -9,6 +9,7 @@
     "generate-client": "node scripts/generate-openapi.js https://localhost:44378/umbraco/openapi/contentlock.json",
     "test": "wtr --config web-test-runner.config.mjs",
     "test:watch": "wtr --config web-test-runner.config.mjs --watch",
+    "test:install-browsers": "node scripts/install-test-browsers.mjs",
     "postinstall": "msw init . --no-save"
   },
   "devDependencies": {
@@ -16,10 +17,10 @@
     "@open-wc/testing": "^4.0.0",
     "@playwright/cli": "^0.1.1",
     "@types/mocha": "^10.0.10",
-    "@umbraco-cms/backoffice": "^18.0.0",
+    "@umbraco-cms/backoffice": "^18.4.0",
     "@web/dev-server-esbuild": "^1.0.5",
-    "@web/test-runner": "^0.20.2",
-    "@web/test-runner-playwright": "^0.11.1",
+    "@web/test-runner": "^1.0.1",
+    "@web/test-runner-playwright": "^1.0.2",
     "chalk": "^5.6.2",
     "cross-env": "^10.1.0",
     "msw": "^2.12.14",
@@ -30,5 +31,10 @@
   "dependencies": {
     "@microsoft/signalr": "^10.0.0",
     "@warrenbuckley/audio-visualizer": "^1.0.0"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "js-yaml": "^4.3.3",
+    "dompurify": "^3.5.1"
   }
 }
