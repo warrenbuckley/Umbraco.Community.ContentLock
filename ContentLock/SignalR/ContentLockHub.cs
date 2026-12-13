@@ -488,7 +488,8 @@ public class ContentLockHub : Hub<IContentLockHubEvents>
     private async Task GetCurrentOptions()
     {
         // When a client connects do the initial lookup of options
-        var currentOptions = _options.CurrentValue;
+        // Only the client-safe subset is sent: the full options contain server-only secrets
+        var currentOptions = ContentLockClientOptions.From(_options.CurrentValue);
 
         // Send the current options to the caller
         // Did not use .All as other connected clients should have a stored state of options in an observable

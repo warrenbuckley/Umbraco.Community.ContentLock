@@ -41,7 +41,11 @@ public interface IContentLockHubEvents
 
     public Task ReceiveListOfConnectedUsers(Guid[] connectedUsersKeys);
 
-    public Task ReceiveLatestOptions(ContentLockOptions currentOptions);
+    /// <summary>
+    /// Sends the client-safe subset of the options. Never send <see cref="ContentLockOptions"/> itself:
+    /// it contains server-only secrets such as the TURN provider credentials.
+    /// </summary>
+    public Task ReceiveLatestOptions(ContentLockClientOptions currentOptions);
 
     // ── WebRTC Calling ──────────────────────────────────────────────────────
 
