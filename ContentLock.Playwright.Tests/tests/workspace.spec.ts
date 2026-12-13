@@ -102,6 +102,51 @@ test.describe('Workspace Footer App', () => {
         // After the SignalR broadcast the workspace footer should disappear or no longer be visible.
         await expect(footerApp).not.toBeVisible({ timeout: 10000 });
     });
+
+    // Regression test for https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/101
+    // The SignalR client must register its handlers BEFORE calling start(). The server pushes the
+    // current locks from OnConnectedAsync straight after the handshake; if that push is processed
+    // before the handlers exist, it is silently dropped and the client never learns about the lock.
+    //
+    // Whether that happens depends on timing: it only bites when the handshake response and the
+    // pushes arrive in the same WebSocket message. A normal run almost never hits that, so this test
+    // forces the worst case: it holds back the handshake response and every message up to
+    // ReceiveLatestContentLocks, then delivers them to the page as ONE WebSocket message.
+    test('lock state pushed on connect is not lost when it arrives with the SignalR handshake', async ({ page, umbracoUi }) => {
+        // Lock Home so the lock exists before the next SignalR connection is made
+        const contentKey = await lockHomeNode(page, umbracoUi);
+
+        // SignalR JSON protocol: every message ends with the ASCII record separator
+        await page.routeWebSocket(/ContentLockHub/, (ws) => {
+            const server = ws.connectToServer();
+            let held = '';
+            let releasing = false;
+            const release = () => {
+                if (held) ws.send(held);
+                held = '';
+                releasing = true;
+            };
+            // Safety net: if the server ever stops sending the locks on connect, don't hang the page
+            setTimeout(release, 5000);
+
+            server.onMessage((message) => {
+                if (releasing || typeof message !== 'string') {
+                    ws.send(message);
+                    return;
+                }
+                held += message;
+                if (message.includes('ReceiveLatestContentLocks')) release();
+            });
+        });
+
+        // A full page load opens a new SignalR connection, so the only way this client can learn
+        // about the existing lock is the ReceiveLatestContentLocks push from OnConnectedAsync.
+        await page.goto(`/umbraco/section/content/workspace/document/edit/${contentKey}`);
+        await page.waitForLoadState('networkidle');
+
+        const footerApp = page.locator('contentlock-workspacefooterapp');
+        await expect(footerApp).toBeVisible({ timeout: 10000 });
+    });
 });
 
 test.describe('Lock/Unlock Entity Actions Visibility', () => {
