@@ -70,7 +70,30 @@ public class ContentLockOptionsBroadcasterTests
 
         provider.Reload();
 
-        await allClients.Received(1).ReceiveLatestOptions(Arg.Any<ContentLockOptions>());
+        await allClients.Received(1).ReceiveLatestOptions(Arg.Any<ContentLockClientOptions>());
+    }
+
+    [Fact]
+    public async Task OptionsChange_BroadcastDoesNotContainTurnProviderCredentials()
+    {
+        var (monitor, provider) = CreateOptionsMonitor();
+        var (broadcaster, allClients) = CreateBroadcaster(monitor);
+        ContentLockClientOptions? sent = null;
+        allClients.ReceiveLatestOptions(Arg.Do<ContentLockClientOptions>(o => sent = o)).Returns(Task.CompletedTask);
+        await broadcaster.StartAsync(CancellationToken.None);
+
+        provider.Set("ContentLock:WebRTC:TurnServer:Provider", "Twilio");
+        provider.Set("ContentLock:WebRTC:TurnServer:Cloudflare:ApiToken", "cf-api-token-secret");
+        provider.Set("ContentLock:WebRTC:TurnServer:Twilio:AuthToken", "twilio-auth-token-secret");
+        provider.Set("ContentLock:WebRTC:TurnServer:Metered:ApiKey", "metered-api-key-secret");
+        provider.Reload();
+
+        monitor.CurrentValue.WebRTC.TurnServer.Twilio.AuthToken.Should().Be("twilio-auth-token-secret",
+            "the server itself must still be able to read the credentials");
+        sent.Should().NotBeNull();
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            sent, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        json.Should().NotContain("secret").And.NotContainEquivalentOf("turnServer");
     }
 
     [Fact]
@@ -83,7 +106,7 @@ public class ContentLockOptionsBroadcasterTests
 
         provider.Reload();
 
-        await allClients.Received(1).ReceiveLatestOptions(Arg.Any<ContentLockOptions>());
+        await allClients.Received(1).ReceiveLatestOptions(Arg.Any<ContentLockClientOptions>());
     }
 
     [Fact]
@@ -96,7 +119,7 @@ public class ContentLockOptionsBroadcasterTests
 
         provider.Reload();
 
-        await allClients.DidNotReceive().ReceiveLatestOptions(Arg.Any<ContentLockOptions>());
+        await allClients.DidNotReceive().ReceiveLatestOptions(Arg.Any<ContentLockClientOptions>());
     }
 
     [Fact]
@@ -105,7 +128,7 @@ public class ContentLockOptionsBroadcasterTests
         var (monitor, provider) = CreateOptionsMonitor();
         var (broadcaster, allClients) = CreateBroadcaster(monitor);
         allClients
-            .ReceiveLatestOptions(Arg.Any<ContentLockOptions>())
+            .ReceiveLatestOptions(Arg.Any<ContentLockClientOptions>())
             .Returns(Task.FromException(new InvalidOperationException("Broadcast boom")));
         await broadcaster.StartAsync(CancellationToken.None);
 
