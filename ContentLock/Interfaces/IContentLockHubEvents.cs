@@ -58,12 +58,15 @@ public interface IContentLockHubEvents
     /// Sent back to the caller when the target user accepts the call.
     /// Contains the SDP answer to complete the WebRTC handshake.
     /// </summary>
-    public Task ReceiveCallAnswer(string sdpAnswer);
+    /// <param name="sdpAnswer">The callee's SDP answer.</param>
+    /// <param name="fromUserKey">The callee who sent it, so the caller can check it is the user they called.</param>
+    public Task ReceiveCallAnswer(string sdpAnswer, Guid fromUserKey);
 
     /// <summary>
     /// Relays a WebRTC ICE candidate between peers during connection establishment.
     /// </summary>
-    public Task ReceiveIceCandidate(string candidate, string? sdpMid, int? sdpMLineIndex);
+    /// <param name="fromUserKey">The peer who sent the candidate, so the client can check it is the user in its call.</param>
+    public Task ReceiveIceCandidate(string candidate, string? sdpMid, int? sdpMLineIndex, Guid fromUserKey);
 
     /// <summary>
     /// Sent to the caller when the target user declines the incoming call.
