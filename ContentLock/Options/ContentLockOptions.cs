@@ -75,7 +75,15 @@ public class ContentLockOptions
         /// Defaults to one Google and one Cloudflare FREE public STUN servers for provider diversity
         /// This should work for most network scenarios
         /// </summary>
-        public string[] StunServers { get; set; } =
+        /// <remarks>
+        /// Setting this in configuration replaces the defaults rather than adding to them.
+        /// </remarks>
+        public string[] StunServers { get; set; } = [.. DefaultStunServers];
+
+        /// <summary>
+        /// The STUN servers used when <see cref="StunServers"/> is not configured.
+        /// </summary>
+        public static IReadOnlyList<string> DefaultStunServers { get; } =
         [
             "stun:stun.l.google.com:19302",
             "stun:stun.cloudflare.com:3478"
