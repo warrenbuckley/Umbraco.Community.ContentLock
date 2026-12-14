@@ -20,10 +20,16 @@ public static class ContentLockOptionsServiceCollectionExtensions
             .Bind(configuration.GetSection(ContentLockOptions.ConfigName))
             .PostConfigure(options =>
             {
-                if (options.WebRTC.StunServers.Length == 0)
-                {
-                    options.WebRTC.StunServers = [.. ContentLockOptions.WebRTCOptions.DefaultStunServers];
-                }
+                // Ignore blank entries (e.g. an empty environment variable) and repeated servers
+                var configured = options.WebRTC.StunServers
+                    .Where(url => !string.IsNullOrWhiteSpace(url))
+                    .Select(url => url.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
+                options.WebRTC.StunServers = configured.Length > 0
+                    ? configured
+                    : [.. ContentLockOptions.WebRTCOptions.DefaultStunServers];
             });
 
         return services;
