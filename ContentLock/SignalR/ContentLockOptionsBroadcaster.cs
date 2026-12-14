@@ -53,8 +53,9 @@ public class ContentLockOptionsBroadcaster : IHostedService, IDisposable
     {
         try
         {
-            // Notify all connected clients of the new options values
-            await _hubContext.Clients.All.ReceiveLatestOptions(options);
+            // Notify all connected clients of the new options values.
+            // Only the client-safe subset is sent: the full options contain server-only secrets.
+            await _hubContext.Clients.All.ReceiveLatestOptions(ContentLockClientOptions.From(options));
         }
         catch (Exception ex)
         {
