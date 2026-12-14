@@ -11,6 +11,14 @@ Full release history for `Umbraco.Community.ContentLock`. For full diff details 
 
 ## Umbraco 17
 
+### 17.2.1 <Badge text="14 Dec 2026" variant="note" size="small" />
+
+**Security release: please upgrade.** If you configured a TURN server provider for audio calling, also rotate those credentials.
+
+- **Security:** TURN server provider credentials (Cloudflare API token, Twilio auth token, Metered API key) were sent to every signed-in backoffice user. Only the settings the browser needs are now sent ([GHSA-6968-g4pj-ffjr](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/security/advisories/GHSA-6968-g4pj-ffjr))
+- **Security:** audio calling hub methods did not check the calling user was part of the call, so any backoffice user could answer, signal, decline or end other users' calls. The hub now checks call membership and enforces `WebRTC:Enable` ([GHSA-qp97-622q-pg9j](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/security/advisories/GHSA-qp97-622q-pg9j))
+- Fixed a memory leak where every SignalR hub instance stayed subscribed to options changes, and options changes were broadcast once per leaked hub ([#140](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/140)). Thank you to Patrick Bach for finding this in production and fixing it ([#139](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/pull/139))
+
 ### 17.2.0 <Badge text="28 Jul 2026" variant="note" size="small" />
 
 - **Notification events** — ContentLock now publishes standard Umbraco `INotification` events for lock/unlock and call activity (`ContentLockedNotification`, `ContentUnlockedNotification`, `CallInitiatedNotification`, `CallDeclinedNotification`, `CallMissedNotification`, `CallEndedNotification`), so consumers can react via ordinary `INotificationHandler<T>` handlers ([#113](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/113))

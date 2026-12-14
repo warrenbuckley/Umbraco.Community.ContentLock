@@ -289,8 +289,10 @@ export default class ContentLockWebRTCContext extends UmbContextBase {
         });
 
         // Callee accepted — SDP answer received by the caller
-        signalrCtx.addSignalRHandler('ReceiveCallAnswer', async (sdpAnswer: string) => {
-            if (!this.#peerConnection) return;
+        signalrCtx.addSignalRHandler('ReceiveCallAnswer', async (sdpAnswer: string, fromUserKey: string) => {
+            // Only accept an answer to a call we are making, from the user we called
+            if (!this.#peerConnection || this.#callState.getValue() !== 'calling') return;
+            if (!this.#isSameUser(fromUserKey, this.#remotePeer.getValue()?.key)) return;
 
             this.#stopRingback();
 
@@ -304,7 +306,11 @@ export default class ContentLockWebRTCContext extends UmbContextBase {
         });
 
         // ICE candidate from the remote peer
-        signalrCtx.addSignalRHandler('ReceiveIceCandidate', async (candidate: string, sdpMid: string | null, sdpMLineIndex: number | null) => {
+        signalrCtx.addSignalRHandler('ReceiveIceCandidate', async (candidate: string, sdpMid: string | null, sdpMLineIndex: number | null, fromUserKey: string) => {
+            // Only accept candidates from the user in our call (or the caller of a call we are being offered)
+            const expectedPeerKey = this.#remotePeer.getValue()?.key ?? this.#pendingCallInfo?.callerKey;
+            if (!this.#isSameUser(fromUserKey, expectedPeerKey)) return;
+
             const init: RTCIceCandidateInit = {
                 candidate,
                 sdpMid: sdpMid ?? undefined,
@@ -359,6 +365,11 @@ export default class ContentLockWebRTCContext extends UmbContextBase {
                 },
             });
         });
+    }
+
+    /** Compares two user keys (GUIDs), ignoring case. */
+    #isSameUser(a: string | undefined, b: string | undefined): boolean {
+        return !!a && !!b && a.toLowerCase() === b.toLowerCase();
     }
 
     // ── Private: TURN Credentials ─────────────────────────────────────────
