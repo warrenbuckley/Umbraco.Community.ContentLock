@@ -121,9 +121,10 @@ test.describe('Content Lock Dashboard', () => {
         // Now we have a lock, lets unlock it
         await umbracoUi.content.clickActionsMenuForContent('Home');
 
-        // See if the unlock action menu item is visible
-        // entity-action:contentlock.entityaction.document.unlock
-        await expect(page.getByTestId('entity-action:contentlock.entityaction.document.unlock')).toBeVisible();
+        // See if the unlock action menu item is visible.
+        // Use a generous timeout: WebKit evaluates the ShowUnlock condition more slowly
+        // than Chromium/Firefox after the menu opens, so the default 5 s is too tight.
+        await expect(page.getByTestId('entity-action:contentlock.entityaction.document.unlock')).toBeVisible({ timeout: 15000 });
 
         // Click the unlock action menu item and wait for the API response
         const unlockResponsePromise = page.waitForResponse(resp =>
