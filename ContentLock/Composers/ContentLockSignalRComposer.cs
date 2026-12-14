@@ -12,8 +12,6 @@ public class ContentLockSignalRComposer : IComposer
     {
         builder.AddContentLockSignalRHub();
         
-        builder.Services
-            .AddOptions<ContentLockOptions>()
-            .Bind(builder.Config.GetSection(ContentLockOptions.ConfigName));
+        builder.Services.AddContentLockOptions(builder.Config);
     }
 }
