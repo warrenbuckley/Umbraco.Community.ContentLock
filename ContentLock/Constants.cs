@@ -14,6 +14,21 @@ namespace ContentLock
         {
             /// <summary>The user already holds the maximum number of locks (see <c>ContentLock:LockLimit</c>).</summary>
             public const string LockLimitReached = "ContentLock.LockLimitReached";
+
+            /// <summary>Another user already holds the lock on the page. Extension: <c>lockedBy</c> (their name).</summary>
+            public const string AlreadyLocked = "ContentLock.AlreadyLocked";
+
+            /// <summary>
+            /// The page is locked by another user and the requesting user doesn't have the Unlocker permission.
+            /// Extension: <c>lockedBy</c> (their name).
+            /// </summary>
+            public const string UnlockDenied = "ContentLock.UnlockDenied";
+
+            /// <summary>The page isn't locked, so there is nothing to unlock.</summary>
+            public const string NotLocked = "ContentLock.NotLocked";
+
+            /// <summary>Bulk unlock needs the Unlocker permission.</summary>
+            public const string BulkUnlockDenied = "ContentLock.BulkUnlockDenied";
         }
     }
 }
