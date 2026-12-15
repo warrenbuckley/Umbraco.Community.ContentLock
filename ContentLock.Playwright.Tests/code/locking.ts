@@ -1,4 +1,4 @@
-import { expect, Page, Response } from '@playwright/test';
+import { APIResponse, expect, Page, Response } from '@playwright/test';
 import { closeActionsMenu } from './actionsMenu';
 
 const lockAction = (page: Page) => page.getByTestId('entity-action:contentlock.entityaction.document.lock');
@@ -39,4 +39,36 @@ export async function setContentLockOptions(page: Page, options: Record<string, 
 export async function resetContentLockOptions(page: Page) {
     const response = await page.request.get('/umbraco/contentlock-e2e/api/options/reset');
     expect(response.ok()).toBeTruthy();
+}
+
+/**
+ * Umbraco 17+ keeps the backoffice access token in an httpOnly cookie, and only uses it for API requests
+ * that send this placeholder bearer token (as the backoffice itself does). page.request shares the
+ * page's cookies, so this calls the API as whoever is logged in on that page.
+ */
+const asLoggedInUser = { Authorization: 'Bearer [redacted]' };
+
+/** Calls the ContentLock backoffice API (…/contentlock/api/v1/{path}) as the user logged in on `page`. */
+export async function contentLockApi(page: Page, method: 'GET' | 'POST', path: string, data?: unknown): Promise<APIResponse> {
+    return page.request.fetch(`/umbraco/contentlock/api/v1/${path}`, { method, data, headers: asLoggedInUser });
+}
+
+/** Finds a document's key by name, searching the root and one level of children in the content tree. */
+export async function documentKey(page: Page, name: string): Promise<string> {
+    const tree = async (path: string) => {
+        const response = await page.request.get(`/umbraco/management/api/v1/tree/document/${path}`, { headers: asLoggedInUser });
+        expect(response.ok(), `reading the content tree (${path})`).toBeTruthy();
+        return (await response.json()).items as Array<{ id: string; variants: Array<{ name: string }> }>;
+    };
+    const named = (items: Awaited<ReturnType<typeof tree>>) => items.find((i) => i.variants.some((v) => v.name === name));
+
+    const roots = await tree('root?skip=0&take=100');
+    const root = named(roots);
+    if (root) return root.id;
+
+    for (const parent of roots) {
+        const child = named(await tree(`children?parentId=${parent.id}&skip=0&take=100`));
+        if (child) return child.id;
+    }
+    throw new Error(`No document named '${name}' found`);
 }
