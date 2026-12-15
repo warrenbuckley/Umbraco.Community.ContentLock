@@ -26,103 +26,16 @@ namespace ContentLock.Tests.Services;
 /// Unit tests for <see cref="ContentLockService.TryLockContentAsync"/>: the lock rules
 /// (already locked by someone else, <c>ContentLock:LockLimit</c>) and that releasing + locking
 /// is committed in one outer scope, with notifications published only after it commits.
-/// The database is faked at the <see cref="IScopeProvider"/> level.
+/// The database is faked at the <see cref="IScopeProvider"/> level (see <see cref="ContentLockServiceFixture"/>).
 /// </summary>
 public class ContentLockServiceTryLockTests
 {
     private static readonly Guid Alice = Guid.NewGuid();
     private static readonly Guid Bob = Guid.NewGuid();
 
-    private sealed class Fixture
-    {
-        public required ContentLockService Service { get; init; }
-        public required IUmbracoDatabase Database { get; init; }
-        public required IScope OuterScope { get; init; }
-        public required IEventAggregator Events { get; init; }
-        public required ContentLockOptions Options { get; init; }
-
-        public void HasLock(Guid contentKey, Guid userKey, int minutesAgo = 1) => Rows.Add(new ContentLocks
-        {
-            ContentKey = contentKey,
-            UserKey = userKey,
-            LockedAtDate = DateTime.Now.AddMinutes(-minutesAgo),
-        });
-
-        public required List<ContentLocks> Rows { get; init; }
-
-        /// <summary>Content keys that don't exist (deleted pages).</summary>
-        public required HashSet<Guid> MissingPages { get; init; }
-    }
-
-    private static Fixture CreateFixture(int maxLocksPerUser = 0,
-        ContentLockOptions.LockLimitBehaviour whenLimitReached = ContentLockOptions.LockLimitBehaviour.Reject)
-    {
-        var rows = new List<ContentLocks>();
-
-        var database = Substitute.For<IUmbracoDatabase>();
-        database.SingleOrDefaultById<ContentLocks>(Arg.Any<object>())
-            .Returns(ci => rows.SingleOrDefault(r => r.ContentKey == (Guid)ci[0]));
-        database.Fetch<ContentLocks>().Returns(_ => rows.ToList());
-
-        // Inner scopes (the existing lock/unlock/read methods) auto-complete; the outer scope
-        // created by TryLockContentAsync must be completed explicitly, only on success.
-        var innerScope = Substitute.For<IScope>();
-        innerScope.Database.Returns(database);
-        var outerScope = Substitute.For<IScope>();
-        outerScope.Database.Returns(database);
-
-        var scopeProvider = Substitute.For<IScopeProvider>();
-        scopeProvider.CreateScope(Arg.Any<IsolationLevel>(), Arg.Any<RepositoryCacheMode>(), Arg.Any<IEventDispatcher?>(),
-                Arg.Any<IScopedNotificationPublisher?>(), Arg.Any<bool?>(), Arg.Any<bool>(), true)
-            .Returns(innerScope);
-        scopeProvider.CreateScope(Arg.Any<IsolationLevel>(), Arg.Any<RepositoryCacheMode>(), Arg.Any<IEventDispatcher?>(),
-                Arg.Any<IScopedNotificationPublisher?>(), Arg.Any<bool?>(), Arg.Any<bool>(), false)
-            .Returns(outerScope);
-
-        // Every content key is a real page, named after its key, unless it's in missingPages
-        var missingPages = new HashSet<Guid>();
-        var entities = Substitute.For<IEntityService>();
-        entities.Get(Arg.Any<Guid>(), UmbracoObjectTypes.Document).Returns(ci =>
-        {
-            if (missingPages.Contains((Guid)ci[0])) return null;
-
-            var page = Substitute.For<IDocumentEntitySlim>();
-            page.Name.Returns(ci[0].ToString());
-            page.ContentTypeAlias.Returns("page");
-            return page;
-        });
-
-        var options = new ContentLockOptions
-        {
-            LockLimit = new() { MaxLocksPerUser = maxLocksPerUser, WhenLimitReached = whenLimitReached },
-        };
-        var optionsMonitor = Substitute.For<IOptionsMonitor<ContentLockOptions>>();
-        optionsMonitor.CurrentValue.Returns(_ => options);
-
-        var events = Substitute.For<IEventAggregator>();
-
-        var service = new ContentLockService(
-            NullLogger<ContentLockService>.Instance,
-            scopeProvider,
-            Substitute.For<IUserService>(),
-            Substitute.For<IAuditService>(),
-            Substitute.For<IUserIdKeyResolver>(),
-            Substitute.For<IIdKeyMap>(),
-            entities,
-            events,
-            optionsMonitor);
-
-        return new Fixture
-        {
-            Service = service,
-            Database = database,
-            OuterScope = outerScope,
-            Events = events,
-            Options = options,
-            Rows = rows, // the list the fake database reads from
-            MissingPages = missingPages,
-        };
-    }
+    private static ContentLockServiceFixture CreateFixture(int maxLocksPerUser = 0,
+        ContentLockOptions.LockLimitBehaviour whenLimitReached = ContentLockOptions.LockLimitBehaviour.Reject) =>
+        ContentLockServiceFixture.Create(maxLocksPerUser, whenLimitReached);
 
     private static Task SavedLock(IUmbracoDatabase db, Guid contentKey) =>
         db.Received(1).SaveAsync(Arg.Is<ContentLocks>(l => l.ContentKey == contentKey));
