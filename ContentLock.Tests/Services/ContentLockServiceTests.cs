@@ -46,7 +46,8 @@ public class ContentLockServiceTests
             userIdKeyResolver,
             idKeyMap,
             entityService,
-            eventAggregator);
+            eventAggregator,
+            Substitute.For<Microsoft.Extensions.Options.IOptionsMonitor<ContentLock.Options.ContentLockOptions>>());
 
         return (service, eventAggregator, userService);
     }
