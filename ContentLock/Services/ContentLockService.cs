@@ -1,4 +1,5 @@
 ﻿using ContentLock.Exceptions;
+using ContentLock.Extensions;
 using ContentLock.Interfaces;
 using ContentLock.Models;
 using ContentLock.Models.Backoffice;
@@ -215,6 +216,69 @@ namespace ContentLock.Services
             await PublishContentLockedAsync(lockItem);
 
             return LockContentResult.Locked(lockItem, releasedLocks);
+        }
+
+        public async Task<UnlockContentResult> TryUnlockContentAsync(Guid contentKey, Guid userKey)
+        {
+            var existingLock = await GetLockInfoAsync(contentKey, userKey);
+            if (existingLock.IsLocked is false)
+            {
+                return UnlockContentResult.NotLocked();
+            }
+
+            // Only the user holding the lock, or a user with the Unlocker permission, can unlock it
+            if (existingLock.LockedByKey != userKey && await HasUnlockerPermissionAsync(userKey) is false)
+            {
+                return UnlockContentResult.NotAllowed(existingLock);
+            }
+
+            await UnlockContentAsync(contentKey, userKey);
+            return UnlockContentResult.Unlocked(existingLock);
+        }
+
+        public async Task<BulkUnlockResult> TryBulkUnlockAsync(IEnumerable<Guid> contentKeys, Guid userKey)
+        {
+            if (await HasUnlockerPermissionAsync(userKey) is false)
+            {
+                return BulkUnlockResult.NotAllowed();
+            }
+
+            var unlockedKeys = new List<Guid>();
+
+            // One outer scope: either every unlock is saved, or none are
+            using (var scope = _scopeProvider.CreateScope())
+            {
+                foreach (var contentKey in contentKeys.Distinct())
+                {
+                    var existingLock = await GetLockInfoAsync(contentKey, userKey);
+                    if (existingLock.IsLocked is false)
+                    {
+                        continue;
+                    }
+
+                    await UnlockContentCoreAsync(contentKey, userKey);
+                    unlockedKeys.Add(contentKey);
+                }
+
+                scope.Complete();
+            }
+
+            // Only tell other code about changes once they are saved
+            foreach (var contentKey in unlockedKeys)
+            {
+                await PublishContentUnlockedAsync(contentKey, userKey);
+            }
+
+            return BulkUnlockResult.Unlocked(unlockedKeys);
+        }
+
+        /// <summary>
+        /// Whether the user has the <c>ContentLock.Unlocker</c> permission. False when the user can't be found.
+        /// </summary>
+        private async Task<bool> HasUnlockerPermissionAsync(Guid userKey)
+        {
+            var user = await _userService.GetAsync(userKey);
+            return user?.HasContentUnlockPermission() ?? false;
         }
 
         public async Task<ContentLockOverviewItem> LockContentAsync(Guid contentKey, Guid userKey)

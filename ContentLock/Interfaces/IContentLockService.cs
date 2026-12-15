@@ -30,7 +30,32 @@ namespace ContentLock.Interfaces
         Task<ContentLockOverviewItem> LockContentAsync(Guid contentKey, Guid userKey);
 
         /// <summary>
-        /// Unlock a content node
+        /// Unlocks a content node for a user, applying ContentLock's rules. Use this to unlock on behalf of a user.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>Does nothing (no audit entry or notification) when the page isn't locked.</item>
+        /// <item>Only the user holding the lock, or a user with the Unlocker permission, can unlock it.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="contentKey">The content node key to unlock</param>
+        /// <param name="userKey">The user key, requesting to unlock the node</param>
+        Task<UnlockContentResult> TryUnlockContentAsync(Guid contentKey, Guid userKey);
+
+        /// <summary>
+        /// Unlocks several content nodes at once, for a user with the Unlocker permission.
+        /// </summary>
+        /// <remarks>
+        /// Pages that aren't locked are skipped. All unlocks are saved in one database scope, so either all of them
+        /// happen or none do. Notifications are published only after the changes are saved.
+        /// </remarks>
+        /// <param name="contentKeys">The content node keys to unlock</param>
+        /// <param name="userKey">The user key, requesting the bulk unlock</param>
+        Task<BulkUnlockResult> TryBulkUnlockAsync(IEnumerable<Guid> contentKeys, Guid userKey);
+
+        /// <summary>
+        /// Unlock a content node, without checking whether it is locked or who holds the lock.
+        /// Prefer <see cref="TryUnlockContentAsync"/>, which applies those rules.
         /// </summary>
         /// <param name="contentKey"></param>
         /// <param name="userKey"></param>
