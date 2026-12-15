@@ -94,6 +94,8 @@ export default defineConfig({
     // (SQLite connection string + InstallUnattended:true) even when the outer process doesn't pass it.
     env: {
       ASPNETCORE_ENVIRONMENT: 'Development',
+      // Opt-in features under test. Package defaults are off; enable them so their specs can run.
+      ContentLock__UnlockOnPublish: 'true',
     },
   },
 });
