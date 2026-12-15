@@ -40,11 +40,13 @@ async function lockNode(page: Page, umbracoUi: UiHelpers, name: string): Promise
     return lockData.key as string;
 }
 
-// Edit the first textstring on the page and Save (not publish). Umbraco only republishes
+// Edit a text field on the page and Save (not publish). Umbraco only republishes
 // pages in a branch that have unpublished changes, so this puts the page into the branch publish.
 async function saveUnpublishedChange(page: Page, contentKey: string) {
     await openWorkspace(page, contentKey);
-    await page.locator('umb-property-editor-ui-text-box #input').first().fill(`Edited ${Date.now()}`);
+    // Every page in the Clean Starter Kit test site has an SEO tab with text fields
+    await page.getByRole('tab', { name: 'SEO' }).click();
+    await page.locator('umb-property-editor-ui-text-box #input:visible').first().fill(`Edited ${Date.now()}`);
     const saved = page.waitForResponse((resp) =>
         resp.request().method() === 'PUT'
         && new URL(resp.url()).pathname === `/umbraco/management/api/v1/document/${contentKey}`
