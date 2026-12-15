@@ -7,8 +7,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using ContentLock.Options;
+using ContentLock.Models;
 using NSubstitute;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
@@ -32,7 +31,7 @@ public class ContentLockApiControllerTests
         IContentLockService contentLockService,
         IContentLockHubEvents hubAllClients,
         IBackOfficeSecurityAccessor accessor
-    ) CreateController(IUser user, ContentLockOptions.LockLimitOptions? lockLimit = null)
+    ) CreateController(IUser user)
     {
         var contentLockService = Substitute.For<IContentLockService>();
         var localizedTextService = Substitute.For<ILocalizedTextService>();
@@ -52,16 +51,11 @@ public class ContentLockApiControllerTests
         var accessor = Substitute.For<IBackOfficeSecurityAccessor>();
         accessor.BackOfficeSecurity.Returns(backOfficeSecurity);
 
-        var options = new ContentLockOptions { LockLimit = lockLimit ?? new() };
-        var optionsMonitor = Substitute.For<IOptionsMonitor<ContentLockOptions>>();
-        optionsMonitor.CurrentValue.Returns(options);
-
         var controller = new ContentLockApiController(
             accessor,
             contentLockService,
             localizedTextService,
-            hubContext,
-            optionsMonitor);
+            hubContext);
 
         return (controller, contentLockService, hubAllClients, accessor);
     }
@@ -84,9 +78,6 @@ public class ContentLockApiControllerTests
         return user;
     }
 
-    private static ContentLockStatus NotLocked() =>
-        new() { IsLocked = false };
-
     private static ContentLockStatus LockedBy(Guid lockerKey) =>
         new() { IsLocked = true, LockedByKey = lockerKey };
 
@@ -101,186 +92,92 @@ public class ContentLockApiControllerTests
         };
 
     // ──────────────────────────────────────────────────────────────────────────
-    // LockContentAsync
+    // LockContentAsync — the lock rules live in IContentLockService.TryLockContentAsync
+    // (see ContentLockServiceTryLockTests); these tests only cover result → HTTP + SignalR.
     // ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task LockContentAsync_WhenPageNotLocked_ReturnsOkAndBroadcasts()
+    public async Task LockContentAsync_WhenLocked_ReturnsOkAndBroadcasts()
     {
         var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
-        var user = CreateUser(userKey);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        var overviewItem = SampleOverviewItem(contentKey, userKey);
-        service.LockContentAsync(contentKey, userKey).Returns(overviewItem);
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        result.Should().BeOfType<OkObjectResult>();
-        await service.Received(1).LockContentAsync(contentKey, userKey);
-        await hubAll.Received(1).AddLockToClients(overviewItem);
-    }
-
-    [Fact]
-    public async Task LockContentAsync_WhenPageAlreadyLockedBySelf_ReturnsOkAndBroadcasts()
-    {
-        // Attempting to re-lock a page you already locked should succeed (idempotent in UI flow)
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var user = CreateUser(userKey);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        // Page is locked by the SAME user
-        service.GetLockInfoAsync(contentKey, userKey).Returns(LockedBy(userKey));
-        var overviewItem = SampleOverviewItem(contentKey, userKey);
-        service.LockContentAsync(contentKey, userKey).Returns(overviewItem);
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        result.Should().BeOfType<OkObjectResult>();
-        await service.Received(1).LockContentAsync(contentKey, userKey);
-    }
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // LockContentAsync — lock limit (#138)
-    // ──────────────────────────────────────────────────────────────────────────
-
-    private static ContentLockOverviewItem HeldLock(Guid lockedByKey, int minutesAgo) =>
-        new()
-        {
-            Key = Guid.NewGuid(),
-            NodeName = $"Page locked {minutesAgo} minutes ago",
-            ContentType = "page",
-            CheckedOutBy = "Someone",
-            CheckedOutByKey = lockedByKey,
-            LockedAtDate = DateTime.Now.AddMinutes(-minutesAgo),
-        };
-
-    private static ContentLockOptions.LockLimitOptions Limit(int max, ContentLockOptions.LockLimitBehaviour behaviour) =>
-        new() { MaxLocksPerUser = max, WhenLimitReached = behaviour };
-
-    [Fact]
-    public async Task LockContentAsync_WhenNoLimitConfigured_DoesNotReadTheLockOverview()
-    {
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var (controller, service, _, _) = CreateController(CreateUser(userKey));
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        service.LockContentAsync(contentKey, userKey).Returns(SampleOverviewItem(contentKey, userKey));
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        result.Should().BeOfType<OkObjectResult>();
-        await service.DidNotReceive().GetLockOverviewAsync();
-    }
-
-    [Fact]
-    public async Task LockContentAsync_AtLimit_Reject_ReturnsLockLimitProblemAndDoesNotLock()
-    {
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var (controller, service, hubAll, _) = CreateController(
-            CreateUser(userKey), Limit(2, ContentLockOptions.LockLimitBehaviour.Reject));
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        service.GetLockOverviewAsync().Returns(new ContentLockOverview
-        {
-            TotalResults = 2,
-            Items = [HeldLock(userKey, 10), HeldLock(userKey, 5)],
-        });
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
-        var problem = badRequest.Value.Should().BeOfType<ProblemDetails>().Subject;
-        problem.Type.Should().Be(Constants.ProblemTypes.LockLimitReached);
-        problem.Extensions.Should().ContainKey("maxLocksPerUser").WhoseValue.Should().Be(2);
-
-        await service.DidNotReceive().LockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
-        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
-        await hubAll.DidNotReceive().AddLockToClients(Arg.Any<ContentLockOverviewItem>());
-    }
-
-    [Fact]
-    public async Task LockContentAsync_AtLimit_ReleaseOldest_ReleasesOldestThenLocks()
-    {
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var oldest = HeldLock(userKey, 10);
-        var newer = HeldLock(userKey, 5);
-        var (controller, service, hubAll, _) = CreateController(
-            CreateUser(userKey), Limit(2, ContentLockOptions.LockLimitBehaviour.ReleaseOldest));
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        service.GetLockOverviewAsync().Returns(new ContentLockOverview { TotalResults = 2, Items = [newer, oldest] });
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
         var newLock = SampleOverviewItem(contentKey, userKey);
-        service.LockContentAsync(contentKey, userKey).Returns(newLock);
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = ok.Value.Should().BeOfType<LockContentResponseModel>().Subject;
-        response.Key.Should().Be(contentKey);
-        response.ReleasedLocks.Should().ContainSingle().Which.Key.Should().Be(oldest.Key);
-
-        await service.Received(1).UnlockContentAsync(oldest.Key, userKey);
-        await service.DidNotReceive().UnlockContentAsync(newer.Key, Arg.Any<Guid>());
-        await hubAll.Received(1).RemoveLocksToClients(
-            Arg.Is<IEnumerable<Guid>>(keys => keys.SequenceEqual(new[] { oldest.Key })));
-        await hubAll.Received(1).AddLockToClients(newLock);
-    }
-
-    [Fact]
-    public async Task LockContentAsync_AtLimit_AppliesToUsersWithTheUnlockerPermissionToo()
-    {
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var (controller, service, _, _) = CreateController(
-            CreateUser(userKey, hasUnlockerPermission: true), Limit(1, ContentLockOptions.LockLimitBehaviour.Reject));
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        service.GetLockOverviewAsync().Returns(new ContentLockOverview { TotalResults = 1, Items = [HeldLock(userKey, 1)] });
-
-        var result = await controller.LockContentAsync(contentKey);
-
-        result.Should().BeOfType<BadRequestObjectResult>();
-        await service.DidNotReceive().LockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
-    }
-
-    [Fact]
-    public async Task LockContentAsync_UnderLimit_ReturnsNoReleasedLocks()
-    {
-        var userKey = Guid.NewGuid();
-        var contentKey = Guid.NewGuid();
-        var (controller, service, _, _) = CreateController(
-            CreateUser(userKey), Limit(2, ContentLockOptions.LockLimitBehaviour.ReleaseOldest));
-        service.GetLockInfoAsync(contentKey, userKey).Returns(NotLocked());
-        service.GetLockOverviewAsync().Returns(new ContentLockOverview { TotalResults = 1, Items = [HeldLock(userKey, 1)] });
-        service.LockContentAsync(contentKey, userKey).Returns(SampleOverviewItem(contentKey, userKey));
+        service.TryLockContentAsync(contentKey, userKey).Returns(LockContentResult.Locked(newLock, []));
 
         var result = await controller.LockContentAsync(contentKey);
 
         var response = result.Should().BeOfType<OkObjectResult>().Subject.Value.Should().BeOfType<LockContentResponseModel>().Subject;
+        response.Key.Should().Be(contentKey);
         response.ReleasedLocks.Should().BeEmpty();
-        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await hubAll.Received(1).AddLockToClients(newLock);
+        await hubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
+    }
+
+    [Fact]
+    public async Task LockContentAsync_WhenOlderLocksWereReleased_ReturnsThemAndBroadcastsTheirRemoval()
+    {
+        var userKey = Guid.NewGuid();
+        var contentKey = Guid.NewGuid();
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        var newLock = SampleOverviewItem(contentKey, userKey);
+        var released = SampleOverviewItem(Guid.NewGuid(), userKey);
+        service.TryLockContentAsync(contentKey, userKey).Returns(LockContentResult.Locked(newLock, [released]));
+
+        var result = await controller.LockContentAsync(contentKey);
+
+        var response = result.Should().BeOfType<OkObjectResult>().Subject.Value.Should().BeOfType<LockContentResponseModel>().Subject;
+        response.ReleasedLocks.Should().ContainSingle().Which.Key.Should().Be(released.Key);
+        await hubAll.Received(1).RemoveLocksToClients(
+            Arg.Is<IEnumerable<Guid>>(keys => keys.SequenceEqual(new[] { released.Key })));
+        await hubAll.Received(1).AddLockToClients(newLock);
+    }
+
+    [Fact]
+    public async Task LockContentAsync_WhenLockLimitReached_ReturnsLockLimitProblemAndDoesNotBroadcast()
+    {
+        var userKey = Guid.NewGuid();
+        var contentKey = Guid.NewGuid();
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryLockContentAsync(contentKey, userKey).Returns(LockContentResult.LockLimitReached(2));
+
+        var result = await controller.LockContentAsync(contentKey);
+
+        var problem = result.Should().BeOfType<BadRequestObjectResult>().Subject.Value.Should().BeOfType<ProblemDetails>().Subject;
+        problem.Type.Should().Be(Constants.ProblemTypes.LockLimitReached);
+        problem.Extensions.Should().ContainKey("maxLocksPerUser").WhoseValue.Should().Be(2);
+        await hubAll.DidNotReceive().AddLockToClients(Arg.Any<ContentLockOverviewItem>());
     }
 
     [Fact]
     public async Task LockContentAsync_WhenPageAlreadyLockedByAnotherUser_ReturnsBadRequest()
     {
-        var currentUserKey = Guid.NewGuid();
-        var otherUserKey = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
-        var user = CreateUser(currentUserKey);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        // Page is locked by a DIFFERENT user
-        service.GetLockInfoAsync(contentKey, currentUserKey).Returns(LockedBy(otherUserKey));
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryLockContentAsync(contentKey, userKey)
+            .Returns(LockContentResult.AlreadyLockedByAnotherUser(LockedBy(Guid.NewGuid())));
 
         var result = await controller.LockContentAsync(contentKey);
 
         result.Should().BeOfType<BadRequestObjectResult>();
-        await service.DidNotReceive().LockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await hubAll.DidNotReceive().AddLockToClients(Arg.Any<ContentLockOverviewItem>());
+    }
+
+    [Fact]
+    public async Task LockContentAsync_UsesTheRuleCheckingServiceMethod()
+    {
+        // Regression guard: the endpoint must go through TryLockContentAsync, never the unchecked LockContentAsync
+        var userKey = Guid.NewGuid();
+        var contentKey = Guid.NewGuid();
+        var (controller, service, _, _) = CreateController(CreateUser(userKey));
+        service.TryLockContentAsync(contentKey, userKey)
+            .Returns(LockContentResult.Locked(SampleOverviewItem(contentKey, userKey), []));
+
+        await controller.LockContentAsync(contentKey);
+
+        await service.Received(1).TryLockContentAsync(contentKey, userKey);
+        await service.DidNotReceive().LockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }
 
     // ──────────────────────────────────────────────────────────────────────────
