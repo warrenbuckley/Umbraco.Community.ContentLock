@@ -20,6 +20,17 @@ export type IceServerResponse = {
     credential: null | string;
 };
 
+export type LockContentResponseModel = {
+    key: string;
+    nodeName: string;
+    contentType: string;
+    checkedOutBy: string;
+    checkedOutByKey: string;
+    lastEdited: string;
+    lockedAtDate: string;
+    releasedLocks: Array<ContentLockOverviewItem>;
+};
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -81,7 +92,7 @@ export type LockContentResponses = {
     /**
      * OK
      */
-    200: ContentLockOverviewItem;
+    200: LockContentResponseModel;
 };
 
 export type LockContentResponse = LockContentResponses[keyof LockContentResponses];
