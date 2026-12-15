@@ -75,9 +75,36 @@ Nodes are automatically unlocked in the following situations:
 
 - **Content deleted** — when a locked node is permanently deleted, the lock is removed.
 - **Moved to Recycle Bin** — when a locked node is trashed, the lock is removed.
+- **Published** *(opt-in)* — when `UnlockOnPublish` is enabled, publishing a node you have locked removes your lock. See [Unlock on publish](#unlock-on-publish) below.
 
 :::caution
 If a user who does *not* hold the lock tries to delete a locked node, the operation is **cancelled** and an error is shown. Only the lock holder or a user with the Unlocker permission can delete a locked node.
+:::
+
+### Unlock on publish
+
+Turn this on to release a lock as soon as the page is published, so editors don't have to unlock it themselves:
+
+```json
+{
+  "ContentLock": {
+    "UnlockOnPublish": true
+  }
+}
+```
+
+It is off by default. The setting is applied without a restart.
+
+A lock is only removed when **the editor who published the page is the editor holding the lock**. Locks held by anyone else are never removed by a publish.
+
+| Scenario | What happens |
+|---|---|
+| You publish a page you have locked | Your lock is removed. |
+| You publish a branch (with descendants) | Your locks on pages in that branch are removed. Pages locked by other editors stay locked, even though their changes were published. |
+| A scheduled publish runs | Umbraco publishes as the editor who last saved the page. If that editor holds the lock, it is removed; a lock taken by someone else since then is kept. |
+
+:::note
+Only pages that Umbraco actually publishes are affected. When you publish a branch, Umbraco skips pages without unpublished changes, so a lock on an unchanged page is kept.
 :::
 
 ---

@@ -22,7 +22,20 @@ public class ContentLockOptions
     /// As we are unable to change the log level of the SignalR client once its booted up
     /// </remarks>
     public string SignalRClientLogLevel { get; set; } = "Info";
-    
+
+    /// <summary>
+    /// When enabled, a lock is automatically removed when the locked content is published,
+    /// so editors do not need to unlock the page manually afterwards.
+    /// By default this is disabled.
+    /// </summary>
+    /// <remarks>
+    /// A lock is only removed when the user who published the content holds the lock.
+    /// Locks held by other users (for example on descendants when publishing a branch) are kept.
+    /// Scheduled publishing publishes as the user who last saved the content, so their lock is removed.
+    /// This setting is reactively applied without restart.
+    /// </remarks>
+    public bool UnlockOnPublish { get; set; } = false;
+
     public class OnlineUsersOptions
     {
         /// <summary>
