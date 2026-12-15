@@ -5,7 +5,7 @@ import { expect } from '@playwright/test';
 // Attribute mistakes on the controllers (e.g. a duplicate response type) only break it at runtime,
 // so check that it still builds and lists every endpoint.
 test('the ContentLock OpenAPI document builds and lists every endpoint', async ({ request }) => {
-    const response = await request.get('/umbraco/swagger/contentlock/swagger.json');
+    const response = await request.get('/umbraco/openapi/contentlock.json');
     expect(response.status(), (await response.text()).slice(0, 300)).toBe(200);
 
     const paths = Object.keys((await response.json()).paths);
