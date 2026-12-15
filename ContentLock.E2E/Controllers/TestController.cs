@@ -1,3 +1,4 @@
+using ContentLock.E2E.Configuration;
 using ContentLock.Interfaces;
 using ContentLock.Models.Database;
 using ContentLock.SignalR;
@@ -17,12 +18,36 @@ namespace ContentLock.E2E.Controllers
     {
         private readonly IScopeProvider _scopeProvider;
         private readonly IHubContext<ContentLockHub, IContentLockHubEvents> _contentLockHubContext;
+        private readonly E2EConfigurationProvider _e2eConfiguration;
 
         public TestController(IScopeProvider scopeProvider,
-             IHubContext<ContentLockHub, IContentLockHubEvents> contentLockHubContext)
+             IHubContext<ContentLockHub, IContentLockHubEvents> contentLockHubContext,
+             E2EConfigurationProvider e2eConfiguration)
         {
             _scopeProvider = scopeProvider;
             _contentLockHubContext = contentLockHubContext;
+            _e2eConfiguration = e2eConfiguration;
+        }
+
+        /// <summary>
+        /// Overrides ContentLock settings at runtime, e.g.
+        /// <c>options?LockLimit:MaxLocksPerUser=2&amp;LockLimit:WhenLimitReached=Reject</c>.
+        /// Keys are relative to the <c>ContentLock</c> section. Applied through IOptionsMonitor, no restart.
+        /// </summary>
+        [HttpGet("options")]
+        public IActionResult SetOptions()
+        {
+            _e2eConfiguration.SetValues(Request.Query.Select(q =>
+                new KeyValuePair<string, string?>($"ContentLock:{q.Key}", q.Value.ToString())));
+            return Ok();
+        }
+
+        /// <summary>Removes every override set through <see cref="SetOptions"/>.</summary>
+        [HttpGet("options/reset")]
+        public IActionResult ResetOptions()
+        {
+            _e2eConfiguration.Clear();
+            return Ok();
         }
 
         [HttpGet("reset")]

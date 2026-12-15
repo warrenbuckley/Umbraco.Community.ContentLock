@@ -2,6 +2,7 @@ using System.Globalization;
 using Asp.Versioning;
 using ContentLock.Extensions;
 using ContentLock.Interfaces;
+using ContentLock.Models;
 using ContentLock.Models.Backoffice;
 using ContentLock.SignalR;
 using Microsoft.AspNetCore.Http;
@@ -35,7 +36,7 @@ namespace ContentLock.Controllers
             _contentLockHubContext = contentLockHubContext;
         }
 
-        [ProducesResponseType(typeof(ContentLockOverviewItem),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(LockContentResponseModel), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [HttpGet("Lock/{key:guid}")]
         public async Task<IActionResult> LockContentAsync(Guid key)
@@ -44,25 +45,36 @@ namespace ContentLock.Controllers
             var userLang = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Language ?? "en";
             var cultureInfo = new CultureInfo(userLang);
     
-            // Get current info for lock
-            var lockInfo = await _contentLockService.GetLockInfoAsync(key, userKey.Value);
+            // The service applies the lock rules (already locked by someone else, ContentLock:LockLimit)
+            var result = await _contentLockService.TryLockContentAsync(key, userKey.Value);
 
-            if(lockInfo.IsLocked && userKey != lockInfo.LockedByKey)
+            switch (result.Outcome)
             {
-                return BadRequest(new ProblemDetailsBuilder()
-                    .WithTitle(_localizedTextService.Localize("contentLockResponseTitles", "unauthorized", cultureInfo))
-                    .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentAlreadyLocked", cultureInfo))
-                    .Build());
+                case LockContentOutcome.AlreadyLockedByAnotherUser:
+                    return BadRequest(new ProblemDetailsBuilder()
+                        .WithTitle(_localizedTextService.Localize("contentLockResponseTitles", "unauthorized", cultureInfo))
+                        .WithDetail(_localizedTextService.Localize("contentLockResponseDetails", "contentAlreadyLocked", cultureInfo))
+                        .Build());
+
+                case LockContentOutcome.LockLimitReached:
+                    // The backoffice shows a localized message for this Type; Title/Detail are the English fallback
+                    return BadRequest(new ProblemDetailsBuilder()
+                        .WithType(Constants.ProblemTypes.LockLimitReached)
+                        .WithTitle("Lock limit reached")
+                        .WithDetail($"You can lock up to {result.MaxLocksPerUser} pages at a time. Unlock one of your pages before locking another.")
+                        .WithExtension("maxLocksPerUser", result.MaxLocksPerUser)
+                        .Build());
             }
 
-            // Perform lock
-            var lockedContentInfo = await _contentLockService.LockContentAsync(key, userKey.Value);
+            // Use SignalR to tell ALL clients about released locks and the new lock,
+            // so the underlying observable object with the count & array can be updated
+            if (result.ReleasedLocks.Count > 0)
+            {
+                await _contentLockHubContext.Clients.All.RemoveLocksToClients(result.ReleasedLocks.Select(x => x.Key));
+            }
+            await _contentLockHubContext.Clients.All.AddLockToClients(result.Lock!);
 
-            // Use SignalR to send out to ALL clients that node has been locked
-            // Then the underlying observable object with the count & array can be updated
-            await _contentLockHubContext.Clients.All.AddLockToClients(lockedContentInfo);
-
-            return Ok(lockedContentInfo);
+            return Ok(LockContentResponseModel.From(result.Lock!, result.ReleasedLocks));
         }
 
         [HttpGet("Unlock/{key:guid}")]

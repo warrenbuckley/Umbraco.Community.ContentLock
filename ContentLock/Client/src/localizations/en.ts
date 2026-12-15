@@ -21,7 +21,11 @@ export default {
         unlockedHeader: 'Content Unlocked',
         unlockedMessage: 'The document has been unlocked, to allow other users to edit.',
         bulkUnlockHeader: 'Content Unlocked',
-        bulkUnlockMessage: 'The selected content has been unlocked successfully'
+        bulkUnlockMessage: 'The selected content has been unlocked successfully',
+        lockLimitReachedHeader: 'Lock limit reached',
+        lockLimitReachedMessage: 'You can lock up to {0} pages at a time. Unlock one of your pages before locking another.',
+        oldestLockReleasedHeader: 'Oldest lock released',
+        oldestLockReleasedMessage: 'You have reached your lock limit, so your lock on {0} was released to make room.'
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use

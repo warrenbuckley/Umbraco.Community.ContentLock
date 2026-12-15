@@ -11,8 +11,14 @@ ContentLock publishes standard Umbraco `INotification` events so you can react t
 
 | Notification | Published From | Payload |
 |---|---|---|
-| `ContentLockedNotification` | `ContentLockService.LockContentAsync()`, after a lock is created | `LockItem: ContentLockOverviewItem` |
-| `ContentUnlockedNotification` | `ContentLockService.UnlockContentAsync()`, after a lock is removed | `ContentKey: Guid`, `UnlockedByUserKey: Guid`, `UnlockedByUserName: string` |
+| `ContentLockedNotification` | `ContentLockService.TryLockContentAsync()` or `LockContentAsync()`, after a lock is created | `LockItem: ContentLockOverviewItem` |
+| `ContentUnlockedNotification` | `ContentLockService.UnlockContentAsync()` after a lock is removed, and `TryLockContentAsync()` for each lock it releases to stay within the [lock limit](/Umbraco.Community.ContentLock/features/content-locking/#lock-limit) | `ContentKey: Guid`, `UnlockedByUserKey: Guid`, `UnlockedByUserName: string` |
+
+:::tip[Locking from your own code]
+To lock a page on behalf of a user, call `IContentLockService.TryLockContentAsync(contentKey, userKey)`. It applies the same rules as the backoffice: it refuses when someone else holds the lock and applies `ContentLock:LockLimit`. Check `result.Outcome` (`Locked`, `AlreadyLockedByAnotherUser` or `LockLimitReached`). `LockContentAsync` locks without these checks.
+
+`TryLockContentAsync` saves any released locks and the new lock together, then publishes the notifications. It doesn't push the change to open backoffice sessions over SignalR; the backoffice Lock endpoint does that.
+:::
 
 ---
 
