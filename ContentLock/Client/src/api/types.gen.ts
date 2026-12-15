@@ -21,6 +21,7 @@ export type IceServerResponse = {
 };
 
 export type LockContentResponseModel = {
+    releasedLocks: Array<ContentLockOverviewItem>;
     key: string;
     nodeName: string;
     contentType: string;
@@ -28,7 +29,6 @@ export type LockContentResponseModel = {
     checkedOutByKey: string;
     lastEdited: string;
     lockedAtDate: string;
-    releasedLocks: Array<ContentLockOverviewItem>;
 };
 
 export type ProblemDetails = {
