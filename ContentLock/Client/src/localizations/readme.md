@@ -42,6 +42,10 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 | contentLockNotification.unlockedMessage  | The document has been unlocked, to allow other users to edit.        |
 | contentLockNotification.bulkUnlockHeader | Content Unlocked                                                     |
 | contentLockNotification.bulkUnlockMessage| The selected content has been unlocked successfully                  |
+| contentLockNotification.lockLimitReachedHeader | Lock limit reached |
+| contentLockNotification.lockLimitReachedMessage | You can lock up to {0} pages at a time. Unlock one of your pages before locking another. |
+| contentLockNotification.oldestLockReleasedHeader | Oldest lock released |
+| contentLockNotification.oldestLockReleasedMessage | You have reached your lock limit, so your lock on {0} was released to make room. |
 
 ### User Group Permission
 

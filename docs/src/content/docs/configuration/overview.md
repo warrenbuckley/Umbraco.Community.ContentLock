@@ -14,6 +14,10 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
   "ContentLock": {
     "SignalRClientLogLevel": "Info",
     "UnlockOnPublish": false,
+    "LockLimit": {
+      "MaxLocksPerUser": 0,
+      "WhenLimitReached": "Reject"
+    },
     "OnlineUsers": {
       "Enable": true,
       "Sounds": {
@@ -51,6 +55,15 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
 |---|---|---|---|---|
 | `SignalRClientLogLevel` | `string` | `"Info"` | ❌ No | Log level for the SignalR JavaScript client. Valid values: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, `None`. Requires a page reload to take effect. |
 | `UnlockOnPublish` | `bool` | `false` | ✅ Yes | Remove a lock when the locked content is published by the editor holding the lock. Locks held by other editors are kept. See [Unlock on publish](/Umbraco.Community.ContentLock/features/content-locking/#unlock-on-publish). |
+
+---
+
+### LockLimit
+
+| Option | Type | Default | Reactive | Description |
+|---|---|---|---|---|
+| `LockLimit.MaxLocksPerUser` | `int` | `0` | ✅ Yes | The most pages one user can have locked at the same time. `0` means no limit. |
+| `LockLimit.WhenLimitReached` | `string` | `"Reject"` | ✅ Yes | What happens when a user at the limit locks another page: `Reject` refuses the new lock, `ReleaseOldest` releases their oldest lock. See [Lock limit](/Umbraco.Community.ContentLock/features/content-locking/#lock-limit). |
 
 ---
 
@@ -114,6 +127,7 @@ All options can also be set via environment variables using the standard .NET co
 
 ```
 ContentLock__OnlineUsers__Enable=false
+ContentLock__LockLimit__MaxLocksPerUser=3
 ContentLock__WebRTC__TurnServer__Provider=Cloudflare
 ContentLock__WebRTC__TurnServer__Cloudflare__KeyId=your-key-id
 ContentLock__WebRTC__TurnServer__Cloudflare__ApiToken=your-api-token

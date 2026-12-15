@@ -109,6 +109,40 @@ Only pages that Umbraco actually publishes are affected. When you publish a bran
 
 ---
 
+## Lock limit
+
+You can limit how many pages each editor can have locked at the same time, so pages don't stay locked because someone forgot about them.
+
+```json
+{
+  "ContentLock": {
+    "LockLimit": {
+      "MaxLocksPerUser": 3,
+      "WhenLimitReached": "Reject"
+    }
+  }
+}
+```
+
+There is no limit by default (`MaxLocksPerUser` is `0`). Both settings are applied without a restart.
+
+`WhenLimitReached` decides what happens when an editor who already holds the maximum tries to lock another page:
+
+| Value | What happens |
+|---|---|
+| `Reject` *(default)* | The new lock is refused. The editor sees **Lock limit reached** and can unlock one of their pages first. |
+| `ReleaseOldest` | The editor's oldest lock is released and the new lock succeeds. They see **Oldest lock released**, naming the page that was unlocked. |
+
+Good to know:
+
+- Only the editor's **own** locks count. Other editors' locks are never released.
+- Re-locking a page you already hold doesn't count as a new lock.
+- The limit applies to everyone, including users with the [Unlocker permission](/Umbraco.Community.ContentLock/permissions/).
+- The limit is applied by `IContentLockService.TryLockContentAsync`, so packages and custom code that lock pages through it follow the same limit. See [Notifications](/Umbraco.Community.ContentLock/reference/notifications/#content-lock-notifications).
+- If you lower the limit while editors hold more locks than the new maximum, their existing locks are kept. The limit is checked the next time they lock a page: with `Reject` they need to unlock pages until they are under the limit, and with `ReleaseOldest` enough of their oldest locks are released to make room.
+
+---
+
 ## Real-Time Updates
 
 ContentLock uses SignalR to push lock state changes to every active backoffice session instantly. If Editor A locks a node while Editor B is viewing it, Editor B's screen updates immediately — no page refresh needed.

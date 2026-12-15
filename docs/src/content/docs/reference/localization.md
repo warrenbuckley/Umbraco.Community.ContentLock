@@ -52,7 +52,11 @@ export default {
         unlockedHeader: 'Content Unlocked',
         unlockedMessage: 'The document has been unlocked, to allow other users to edit.',
         bulkUnlockHeader: 'Content Unlocked',
-        bulkUnlockMessage: 'The selected content has been unlocked successfully'
+        bulkUnlockMessage: 'The selected content has been unlocked successfully',
+        lockLimitReachedHeader: 'Lock limit reached',
+        lockLimitReachedMessage: 'You can lock up to {0} pages at a time. Unlock one of your pages before locking another.',
+        oldestLockReleasedHeader: 'Oldest lock released',
+        oldestLockReleasedMessage: 'You have reached your lock limit, so your lock on {0} was released to make room.'
     },
     contentLockPermission: {
         group: 'Content Lock',
@@ -133,6 +137,10 @@ Toast notification messages.
 | `unlockedMessage` | `The document has been unlocked, to allow other users to edit.` |
 | `bulkUnlockHeader` | `Content Unlocked` |
 | `bulkUnlockMessage` | `The selected content has been unlocked successfully` |
+| `lockLimitReachedHeader` | `Lock limit reached` |
+| `lockLimitReachedMessage` | `You can lock up to {0} pages at a time. Unlock one of your pages before locking another.` |
+| `oldestLockReleasedHeader` | `Oldest lock released` |
+| `oldestLockReleasedMessage` | `You have reached your lock limit, so your lock on {0} was released to make room.` |
 
 ### `contentLockPermission`
 
@@ -209,7 +217,11 @@ To add or improve a translation:
 4. For interpolated strings (e.g., `{0}`), keep the placeholder in the translated value.
 5. Submit a pull request with your changes.
 
+When a language file doesn't have a key yet, the backoffice shows the English text instead, so a missing translation never breaks the UI.
+
 When adding a new translation key to the package:
 
 1. Add the key and English value to `en.ts`.
-2. Add the key (with a translated value or the English fallback) to **all 7 other language files**.
+2. Don't add machine or AI translations to the other language files. A wrong translation is worse than English, so new keys stay English-only until a native speaker contributes them.
+
+**Speak one of the supported languages?** Pull requests that translate the newer English-only keys are very welcome.

@@ -36,6 +36,38 @@ public class ContentLockOptions
     /// </remarks>
     public bool UnlockOnPublish { get; set; } = false;
 
+    /// <summary>
+    /// Settings to limit how many pages a single user can have locked at the same time
+    /// </summary>
+    public LockLimitOptions LockLimit { get; set; } = new();
+
+    public class LockLimitOptions
+    {
+        /// <summary>
+        /// The maximum number of pages a single user can have locked at the same time.
+        /// Set to 0 (the default) for no limit.
+        /// This setting is reactively applied without restart.
+        /// </summary>
+        public int MaxLocksPerUser { get; set; } = 0;
+
+        /// <summary>
+        /// What happens when a user at the limit locks another page.
+        /// <see cref="LockLimitBehaviour.Reject"/> (the default) refuses the new lock;
+        /// <see cref="LockLimitBehaviour.ReleaseOldest"/> releases the user's oldest lock so the new lock succeeds.
+        /// This setting is reactively applied without restart.
+        /// </summary>
+        public LockLimitBehaviour WhenLimitReached { get; set; } = LockLimitBehaviour.Reject;
+    }
+
+    public enum LockLimitBehaviour
+    {
+        /// <summary>The new lock is refused and the user is told about the limit.</summary>
+        Reject,
+
+        /// <summary>The user's oldest lock is released so the new lock succeeds.</summary>
+        ReleaseOldest,
+    }
+
     public class OnlineUsersOptions
     {
         /// <summary>

@@ -5,6 +5,9 @@ import { ContentLockService } from "../api";
 import { ProblemDetailResponse } from "../interfaces/ProblemDetailResponse";
 import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
 
+// Matches ContentLock.Constants.ProblemTypes.LockLimitReached on the server
+const LOCK_LIMIT_REACHED = 'ContentLock.LockLimitReached';
+
 export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
     
     #notificationCtx?: UmbNotificationContext;
@@ -26,7 +29,7 @@ export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
         }
 
         // Make API call
-        const { error } = await ContentLockService.lockContent({
+        const { data, error } = await ContentLockService.lockContent({
             path: {
                 key: this.args.unique
             }
@@ -34,6 +37,18 @@ export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
 
         if(error) {
             const errorResponse = error as ProblemDetailResponse;
+
+            // Known error types get a localized message; anything else shows what the server sent
+            if (errorResponse.type === LOCK_LIMIT_REACHED) {
+                this.#notificationCtx?.peek('danger', {
+                    data: {
+                        headline: this.#localize.term('contentLockNotification_lockLimitReachedHeader'),
+                        message: this.#localize.term('contentLockNotification_lockLimitReachedMessage', errorResponse.maxLocksPerUser)
+                    }
+                });
+                return;
+            }
+
             this.#notificationCtx?.peek('danger', {
                 data: {
                     headline: errorResponse.title,
@@ -42,6 +57,17 @@ export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
             });
 
             return;
+        }
+
+        // ContentLock:LockLimit:WhenLimitReached = ReleaseOldest may have released older locks to make room
+        const releasedNames = data?.releasedLocks?.map((released) => released.nodeName) ?? [];
+        if (releasedNames.length > 0) {
+            this.#notificationCtx?.peek('warning', {
+                data: {
+                    headline: this.#localize.term('contentLockNotification_oldestLockReleasedHeader'),
+                    message: this.#localize.term('contentLockNotification_oldestLockReleasedMessage', releasedNames.join(', '))
+                }
+            });
         }
 
         // Success notification

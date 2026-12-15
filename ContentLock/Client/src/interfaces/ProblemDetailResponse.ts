@@ -14,4 +14,7 @@ export interface ProblemDetailResponse {
     // Contains message/info about the error
     // "Only the original user who locked this content can unlock it or a super user with the unlocking permission"
     detail: string;
+
+    // Extension sent with type 'ContentLock.LockLimitReached'
+    maxLocksPerUser?: number;
   }

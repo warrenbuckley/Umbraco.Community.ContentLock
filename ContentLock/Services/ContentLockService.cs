@@ -1,10 +1,13 @@
 ﻿using ContentLock.Exceptions;
 using ContentLock.Interfaces;
+using ContentLock.Models;
 using ContentLock.Models.Backoffice;
 using ContentLock.Models.Database;
 using ContentLock.Notifications;
+using ContentLock.Options;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
@@ -24,6 +27,7 @@ namespace ContentLock.Services
         private readonly IIdKeyMap _idKeyMap;
         private readonly IEntityService _entityService;
         private readonly IEventAggregator _eventAggregator;
+        private readonly IOptionsMonitor<ContentLockOptions> _options;
 
         public ContentLockService(ILogger<ContentLockService> logger,
             IScopeProvider scopeProvider,
@@ -32,7 +36,8 @@ namespace ContentLock.Services
             IUserIdKeyResolver userIdKeyResolver,
             IIdKeyMap idKeyMap,
             IEntityService entityService,
-            IEventAggregator eventAggregator)
+            IEventAggregator eventAggregator,
+            IOptionsMonitor<ContentLockOptions> options)
         {
             _logger = logger;
             _scopeProvider = scopeProvider;
@@ -42,6 +47,7 @@ namespace ContentLock.Services
             _idKeyMap = idKeyMap;
             _entityService = entityService;
             _eventAggregator = eventAggregator;
+            _options = options;
         }
 
         /// <summary>
@@ -163,7 +169,63 @@ namespace ContentLock.Services
             }
         }
 
+        public async Task<LockContentResult> TryLockContentAsync(Guid contentKey, Guid userKey)
+        {
+            var releasedLocks = new List<ContentLockOverviewItem>();
+            ContentLockOverviewItem lockItem;
+
+            // One outer scope: releasing old locks and taking the new one are committed together, or not at all.
+            // The existing read/write methods create nested scopes, which join this one.
+            using (var scope = _scopeProvider.CreateScope())
+            {
+                var existingLock = await GetLockInfoAsync(contentKey, userKey);
+                if (existingLock.IsLocked && existingLock.LockedByKey != userKey)
+                {
+                    return LockContentResult.AlreadyLockedByAnotherUser(existingLock);
+                }
+
+                // ContentLock:LockLimit (read on every call, so changes apply without a restart).
+                // Only read all locks when a limit is set.
+                var lockLimit = _options.CurrentValue.LockLimit;
+                if (lockLimit.MaxLocksPerUser > 0)
+                {
+                    var overview = await GetLockOverviewAsync();
+                    var decision = LockLimitPolicy.Evaluate(overview.Items, userKey, contentKey, lockLimit);
+                    if (decision.Allowed is false)
+                    {
+                        return LockContentResult.LockLimitReached(lockLimit.MaxLocksPerUser);
+                    }
+
+                    foreach (var lockToRelease in decision.LocksToRelease)
+                    {
+                        await UnlockContentCoreAsync(lockToRelease.Key, userKey);
+                        releasedLocks.Add(lockToRelease);
+                    }
+                }
+
+                lockItem = await LockContentCoreAsync(contentKey, userKey);
+                scope.Complete();
+            }
+
+            // Only tell other code about changes once they are saved
+            foreach (var released in releasedLocks)
+            {
+                await PublishContentUnlockedAsync(released.Key, userKey);
+            }
+            await PublishContentLockedAsync(lockItem);
+
+            return LockContentResult.Locked(lockItem, releasedLocks);
+        }
+
         public async Task<ContentLockOverviewItem> LockContentAsync(Guid contentKey, Guid userKey)
+        {
+            var lockInfo = await LockContentCoreAsync(contentKey, userKey);
+            await PublishContentLockedAsync(lockInfo);
+            return lockInfo;
+        }
+
+        /// <summary>Saves the lock and its audit entry, without publishing <see cref="ContentLockedNotification"/>.</summary>
+        private async Task<ContentLockOverviewItem> LockContentCoreAsync(Guid contentKey, Guid userKey)
         {
             _logger.LogInformation("Locking content {contentKey} for user {userKey}", contentKey, userKey);
 
@@ -213,12 +275,17 @@ namespace ContentLock.Services
                 LockedAtDate = now
             };
 
-            await PublishContentLockedAsync(lockInfo);
-
             return lockInfo;
         }
 
         public async Task UnlockContentAsync(Guid contentKey, Guid userKey)
+        {
+            await UnlockContentCoreAsync(contentKey, userKey);
+            await PublishContentUnlockedAsync(contentKey, userKey);
+        }
+
+        /// <summary>Deletes the lock and adds its audit entry, without publishing <see cref="ContentUnlockedNotification"/>.</summary>
+        private async Task UnlockContentCoreAsync(Guid contentKey, Guid userKey)
         {
             _logger.LogInformation("Unlocking content {contentKey} for user {userKey}", contentKey, userKey);
 
@@ -238,8 +305,6 @@ namespace ContentLock.Services
                 _logger.LogError(ex, "Error unlocking content {contentKey} for user {userKey}", contentKey, userKey);
                 throw new ContentLockException($"Error unlocking content {contentKey} for user {userKey}", ex);
             }
-
-            await PublishContentUnlockedAsync(contentKey, userKey);
         }
 
         public async Task<IReadOnlySet<Guid>> GetLockedContentKeysAsync(IReadOnlySet<Guid> keys)

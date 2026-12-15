@@ -142,7 +142,7 @@ This updates the version in `umbraco-package.json`, then runs `dotnet pack` outp
 - SignalR events are handled exclusively in `ContentLockSignalrContext`; components should not subscribe to SignalR directly.
 - The `@umbraco-cms/backoffice` package is externalized in Vite — it is provided at runtime by Umbraco, not bundled.
 - Localization keys follow the pattern `contentLock<Area>.<key>` (e.g., `contentLockDashboard.label`).
-- When adding a new translation key, add it to **all** language files in `src/localizations/` (en, cy, dk, fr, it, nl, no, tr).
+- When adding a new translation key, add it to `en.ts` **only**. Don't machine- or AI-translate the other language files (cy, dk, fr, it, nl, no, tr); missing keys fall back to English, and native speakers are invited to contribute translations by PR.
 
 ### Real-Time Architecture
 
@@ -187,7 +187,7 @@ This permission is automatically added to the **Administrators** user group on f
 
 ## i18n
 
-Translations live in `ContentLock/Client/src/localizations/`. The English file (`en.ts`) is the source of truth. When adding new UI strings, update all language files. See `src/localizations/readme.md` for the full key reference table.
+Translations live in `ContentLock/Client/src/localizations/`. The English file (`en.ts`) is the source of truth. When adding new UI strings, add them to `en.ts` only (missing keys fall back to English); translations come from native-speaker contributions. See `src/localizations/readme.md` for the full key reference table.
 
 ## E2E Tests
 
