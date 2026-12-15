@@ -4,9 +4,7 @@ import { UMB_NOTIFICATION_CONTEXT, UmbNotificationContext } from "@umbraco-cms/b
 import { ContentLockService } from "../api";
 import { ProblemDetailResponse } from "../interfaces/ProblemDetailResponse";
 import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
-
-// Matches ContentLock.Constants.ProblemTypes.LockLimitReached on the server
-const LOCK_LIMIT_REACHED = 'ContentLock.LockLimitReached';
+import { problemNotification } from "../notifications/problemNotification";
 
 export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
     
@@ -36,26 +34,9 @@ export class LockDocumentEntityAction extends UmbEntityActionBase<never> {
         });
 
         if(error) {
-            const errorResponse = error as ProblemDetailResponse;
-
-            // Known error types get a localized message; anything else shows what the server sent
-            if (errorResponse.type === LOCK_LIMIT_REACHED) {
-                this.#notificationCtx?.peek('danger', {
-                    data: {
-                        headline: this.#localize.term('contentLockNotification_lockLimitReachedHeader'),
-                        message: this.#localize.term('contentLockNotification_lockLimitReachedMessage', errorResponse.maxLocksPerUser)
-                    }
-                });
-                return;
-            }
-
             this.#notificationCtx?.peek('danger', {
-                data: {
-                    headline: errorResponse.title,
-                    message: errorResponse.detail
-                }
+                data: problemNotification(error as ProblemDetailResponse, this.#localize)
             });
-
             return;
         }
 
