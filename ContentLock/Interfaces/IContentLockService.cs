@@ -1,11 +1,29 @@
-﻿using ContentLock.Models.Backoffice;
+﻿using ContentLock.Models;
+using ContentLock.Models.Backoffice;
 
 namespace ContentLock.Interfaces
 {
     public interface IContentLockService
     {
         /// <summary>
-        /// Lock a content node with a given user
+        /// Locks a content node for a user, applying all of ContentLock's rules. Use this to lock on behalf of a user.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>Refuses when another user already holds the lock.</item>
+        /// <item>Applies <c>ContentLock:LockLimit</c>: refuses at the limit (<c>Reject</c>), or releases the user's
+        /// oldest locks first (<c>ReleaseOldest</c>).</item>
+        /// </list>
+        /// Released locks and the new lock are written in one database scope, so either all of it happens or none of it.
+        /// Notifications are published only after the changes are saved.
+        /// </remarks>
+        /// <param name="contentKey">The content node key to lock</param>
+        /// <param name="userKey">The user key, requesting to lock the node</param>
+        Task<LockContentResult> TryLockContentAsync(Guid contentKey, Guid userKey);
+
+        /// <summary>
+        /// Lock a content node with a given user, without checking who holds the lock or the lock limit.
+        /// Prefer <see cref="TryLockContentAsync"/>, which applies those rules.
         /// </summary>
         /// <param name="contentKey">The content node key to lock</param>
         /// <param name="userKey">The user key, requesting to lock the node</param>
