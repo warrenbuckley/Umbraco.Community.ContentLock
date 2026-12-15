@@ -56,7 +56,15 @@ export default {
         lockLimitReachedHeader: 'Lock limit reached',
         lockLimitReachedMessage: 'You can lock up to {0} pages at a time. Unlock one of your pages before locking another.',
         oldestLockReleasedHeader: 'Oldest lock released',
-        oldestLockReleasedMessage: 'You have reached your lock limit, so your lock on {0} was released to make room.'
+        oldestLockReleasedMessage: 'You have reached your lock limit, so your lock on {0} was released to make room.',
+        alreadyLockedHeader: 'Page already locked',
+        alreadyLockedMessage: 'This page is already locked by {0}, so you can\'t lock it.',
+        unlockDeniedHeader: 'Can\'t unlock page',
+        unlockDeniedMessage: 'This page is locked by {0}. Only they, or a user with the Unlocker permission, can unlock it.',
+        notLockedHeader: 'Page not locked',
+        notLockedMessage: 'This page isn\'t locked, so there is nothing to unlock.',
+        bulkUnlockDeniedHeader: 'Can\'t unlock pages',
+        bulkUnlockDeniedMessage: 'You need the Unlocker permission to unlock pages from the dashboard.'
     },
     contentLockPermission: {
         group: 'Content Lock',
@@ -141,6 +149,14 @@ Toast notification messages.
 | `lockLimitReachedMessage` | `You can lock up to {0} pages at a time. Unlock one of your pages before locking another.` |
 | `oldestLockReleasedHeader` | `Oldest lock released` |
 | `oldestLockReleasedMessage` | `You have reached your lock limit, so your lock on {0} was released to make room.` |
+| `alreadyLockedHeader` | `Page already locked` |
+| `alreadyLockedMessage` | `This page is already locked by {0}, so you can't lock it.` |
+| `unlockDeniedHeader` | `Can't unlock page` |
+| `unlockDeniedMessage` | `This page is locked by {0}. Only they, or a user with the Unlocker permission, can unlock it.` |
+| `notLockedHeader` | `Page not locked` |
+| `notLockedMessage` | `This page isn't locked, so there is nothing to unlock.` |
+| `bulkUnlockDeniedHeader` | `Can't unlock pages` |
+| `bulkUnlockDeniedMessage` | `You need the Unlocker permission to unlock pages from the dashboard.` |
 
 ### `contentLockPermission`
 
