@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/docs';
+---
+
+<Base title="Page not found">
+	<header class="hmd-pagehead hmd-container">
+		<p class="hmd-eyebrow">404</p>
+		<h1 class="hmd-pagehead__title">That page isn't <span class="cl-box">here</span></h1>
+		<p class="hmd-pagehead__lead">It may have moved when the docs were reorganised. Try the search, or start from the introduction.</p>
+		<div class="hmd-hero__actions cl-404">
+			<a class="hmd-btn hmd-btn--secondary" href={url('getting-started/introduction')}>Go to the introduction</a>
+			<button type="button" class="hmd-btn hmd-btn--secondary" data-search-open>Search the docs</button>
+		</div>
+	</header>
+</Base>

@@ -1,0 +1,151 @@
+---
+import '@fontsource-variable/montserrat';
+import '@fontsource-variable/source-sans-3';
+import '../styles/hmd/tokens.css';
+import '../styles/hmd/components.css';
+import '../styles/docs.css';
+import Logotype from '../components/Logotype.astro';
+import { repo } from '../nav';
+import { url } from '../lib/docs';
+
+interface Props {
+	title: string;
+	description?: string;
+	/** Header sits over the home page's sprinkles */
+	overlay?: boolean;
+	current?: 'docs' | 'changelog';
+}
+const { title, description, overlay = false, current } = Astro.props;
+const siteName = 'Content Lock';
+const fullTitle = title === siteName ? `${siteName} for Umbraco` : `${title} | ${siteName}`;
+const isPreview = import.meta.env.DOCS_PREVIEW === 'true' || process.env.DOCS_PREVIEW === 'true';
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(url('og-image.png'), Astro.site);
+---
+
+<!doctype html>
+<html lang="en-GB" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{fullTitle}</title>
+		{description && <meta name="description" content={description} />}
+		{isPreview ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content={fullTitle} />
+		{description && <meta property="og:description" content={description} />}
+		<meta property="og:image" content={ogImage} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#0b1c2f" />
+		<link rel="icon" href={url('favicon.svg').replace(/\/$/, '')} type="image/svg+xml" />
+		<link rel="sitemap" href={url('sitemap-index.xml').replace(/\/$/, '')} />
+		<script is:inline>
+			// Night is the brand ground; Paper is remembered once chosen
+			try {
+				const t = localStorage.getItem('cl-theme');
+				if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+			} catch {}
+		</script>
+		<style is:global define:vars={{ sprinkles: `url("${url('images/sprinkles.svg').replace(/\/$/, '')}")` }}>
+			:root {
+				--hmd-sprinkles-image: var(--sprinkles);
+			}
+		</style>
+	</head>
+	<body>
+		<a class="hmd-skip" href="#main">Skip to content</a>
+		<header class:list={['hmd-header', overlay ? 'hmd-header--overlay' : 'hmd-header--sticky']}>
+			<div class="hmd-container hmd-header__inner cl-header">
+				<a class="hmd-header__home cl-wordmark" href={url('')} aria-label="Content Lock, home">
+					Content <span class="box">Lock</span>
+				</a>
+				<nav class="hmd-nav" aria-label="Main">
+					<ul>
+						<li><a href={url('getting-started/introduction')} aria-current={current === 'docs' ? 'page' : undefined}>Docs</a></li>
+						<li><a href={url('changelog')} aria-current={current === 'changelog' ? 'page' : undefined}>Changelog</a></li>
+						<li><a href={repo}>GitHub <span aria-hidden="true">↗</span></a></li>
+					</ul>
+				</nav>
+				<div class="cl-tools">
+					<button type="button" class="cl-iconbtn" data-search-open aria-haspopup="dialog">
+						<span>Search</span><kbd aria-hidden="true">/</kbd>
+					</button>
+					<button type="button" class="cl-iconbtn" data-theme-toggle aria-label="Switch to the Paper (light) theme">
+						<span aria-hidden="true" data-theme-icon>☀</span>
+					</button>
+				</div>
+				<a class="hmd-btn hmd-btn--primary hmd-btn--sm" href="https://www.nuget.org/packages/Umbraco.Community.ContentLock">Install</a>
+			</div>
+		</header>
+
+		<main id="main" tabindex="-1">
+			<slot />
+		</main>
+
+		<footer class="hmd-footer">
+			<div class="hmd-container">
+				<div class="hmd-footer__grid">
+					<div>
+						<h2>Docs</h2>
+						<ul>
+							<li><a href={url('getting-started/installation')}>Installation</a></li>
+							<li><a href={url('features/content-locking')}>Content locking</a></li>
+							<li><a href={url('configuration/overview')}>Configuration</a></li>
+							<li><a href={url('changelog')}>Changelog</a></li>
+						</ul>
+					</div>
+					<div>
+						<h2>Package</h2>
+						<ul>
+							<li><a href="https://www.nuget.org/packages/Umbraco.Community.ContentLock">NuGet</a></li>
+							<li><a href="https://marketplace.umbraco.com/package/umbraco.community.contentlock">Umbraco Marketplace</a></li>
+							<li><a href={repo}>GitHub</a></li>
+							<li><a href={`${repo}/issues`}>Report an issue</a></li>
+						</ul>
+					</div>
+					<div>
+						<h2>Support</h2>
+						<ul>
+							<li><a href="https://github.com/sponsors/warrenbuckley">Sponsor on GitHub</a></li>
+							<li><a href="https://hackmakedo.com/umbraco-freelancer/">Hire Warren</a></li>
+						</ul>
+					</div>
+					<div>
+						<h2>Hack Make Do</h2>
+						<ul>
+							<li><a href="https://hackmakedo.com/">hackmakedo.com</a></li>
+							<li><a href="https://hackmakedo.com/work/">All work</a></li>
+							<li><a href="https://hackmakedo.com/blog/">Blog</a></li>
+						</ul>
+					</div>
+				</div>
+				<div class="hmd-footer__legal cl-legal">
+					<a href="https://hackmakedo.com/" aria-label="Hack Make Do" class="cl-footer-logo"><Logotype id="footer" size={26} /></a>
+					<p>Content Lock is an open source package by Warren Buckley, released under the MIT licence.</p>
+					<p>
+						Hack Make Do Limited is incorporated in England. Company No: 15432884.<br />
+						Registered Office: Castle House, Castle Street, Guildford, GU1 3UW.<br />
+						VAT Number: GB 458891924
+					</p>
+					<p>Sprinkles pattern by Megan Young, SVGeez (CC BY 4.0).</p>
+				</div>
+			</div>
+		</footer>
+
+		<dialog class="cl-search" aria-label="Search the docs">
+			<div class="cl-search__inner">
+				<div class="cl-search__head">
+					<p class="hmd-eyebrow">Search</p>
+					<button type="button" class="cl-iconbtn" data-search-close>Close</button>
+				</div>
+				<div id="cl-search" data-bundle={url('pagefind')}></div>
+				<noscript>Search needs JavaScript.</noscript>
+			</div>
+		</dialog>
+
+		<script>
+			import '../scripts/hmd.js';
+			import '../scripts/site.ts';
+		</script>
+	</body>
+</html>

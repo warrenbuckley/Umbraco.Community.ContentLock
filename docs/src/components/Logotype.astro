@@ -1,0 +1,27 @@
+---
+/**
+ * The Hack Make Do wordmark, inline form (header and footer), with Make knocked out of the pink box.
+ * Each instance needs its own mask id. See the brand book's Logotype component.
+ */
+interface Props {
+	id: string;
+	size?: number;
+}
+const { id, size = 22 } = Astro.props;
+const mask = `hmd-make-${id}`;
+---
+
+<span class="hmd-logotype hmd-logotype--inline" style={`--hmd-logo-size:${size}px`}>
+	<span>Hack</span>
+	<span class="hmd-logotype__make">
+		<svg class="hmd-knockout" viewBox="0 0 292 100" aria-hidden="true" focusable="false">
+			<mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="292" height="100">
+				<rect width="292" height="100" fill="#fff"></rect>
+				<text x="11" y="84" textLength="270" lengthAdjust="spacingAndGlyphs" fill="#000">Make</text>
+			</mask>
+			<rect class="hmd-knockout__under" width="292" height="100"></rect>
+			<rect class="hmd-knockout__box" width="292" height="100" mask={`url(#${mask})`}></rect>
+		</svg>
+	</span>
+	<span>Do</span>
+</span>

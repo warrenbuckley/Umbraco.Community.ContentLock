@@ -1,21 +1,35 @@
 {
-  "name": "docs",
+  "name": "contentlock-docs",
+  "private": true,
+  "description": "Documentation site for Umbraco.Community.ContentLock, built with Astro in the Hack Make Do style",
   "type": "module",
-  "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
     "check-links": "node scripts/check-links.mjs",
-    "build": "npm run check-links && astro build",
+    "build": "npm run check-links && astro build && pagefind --site dist",
     "preview": "astro preview",
+    "check": "astro check",
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.3",
-    "@catppuccin/starlight": "^2.1.0",
-    "@iconify/json": "^2.2.454",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/mdx": "^8.2.0",
+    "@astrojs/sitemap": "^3.7.0",
+    "@fontsource-variable/montserrat": "^5.3.0",
+    "@fontsource-variable/source-sans-3": "^5.3.0",
+    "@shikijs/transformers": "^4.6.1",
     "astro": "^7.5.0",
+    "github-slugger": "^2.0.0",
+    "hastscript": "^9.0.0",
+    "mdast-util-to-string": "^4.0.0",
+    "pagefind": "^1.4.0",
+    "remark-directive": "^4.0.0",
     "sharp": "^0.35.6",
-    "unplugin-icons": "^23.0.1"
+    "unist-util-visit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   }
 }

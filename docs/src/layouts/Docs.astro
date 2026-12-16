@@ -1,0 +1,113 @@
+---
+import type { MarkdownHeading } from 'astro';
+import Base from './Base.astro';
+import { sidebar, ordered, url } from '../lib/docs';
+import { editBase } from '../nav';
+
+interface Props {
+	title: string;
+	description?: string;
+	slug: string;
+	file: string;
+	headings: MarkdownHeading[];
+	editUrl?: boolean;
+	lastUpdated?: Date;
+}
+const { title, description, slug, file, headings, editUrl = true } = Astro.props;
+const groups = await sidebar();
+const pages = await ordered();
+const index = pages.findIndex((p) => p.slug === slug);
+const prev = index > 0 ? pages[index - 1] : undefined;
+const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : undefined;
+const group = pages[index]?.group;
+const toc = headings.filter((h) => h.depth === 2);
+---
+
+<Base title={title} description={description} current={slug === 'changelog' ? 'changelog' : 'docs'}>
+	<div class="hmd-container cl-docs">
+		<aside class="cl-sidebar">
+			<details open>
+				<summary>Docs menu</summary>
+				<nav aria-label="Docs">
+					{
+						groups.map((g) => (
+							<div class="cl-sidebar__group">
+								<h2 class="hmd-eyebrow">{g.label}</h2>
+								<ul>
+									{g.items.map((i) => (
+										<li>
+											<a href={url(i.slug)} aria-current={i.slug === slug ? 'page' : undefined}>
+												{i.label}
+												{i.badge && <span class="hmd-chip cl-badge">{i.badge}</span>}
+											</a>
+										</li>
+									))}
+								</ul>
+							</div>
+						))
+					}
+				</nav>
+			</details>
+		</aside>
+
+		<article class="cl-article" data-pagefind-body>
+			<header class="cl-pagehead">
+				<nav class="hmd-breadcrumbs" aria-label="Breadcrumb">
+					<ol>
+						<li><a href={url('')}>Home</a></li>
+						{group && group !== title && <li>{group}</li>}
+						<li aria-current="page">{title}</li>
+					</ol>
+				</nav>
+				<h1 class="hmd-pagehead__title">{title}</h1>
+				{description && <p class="hmd-pagehead__lead">{description}</p>}
+			</header>
+
+			{
+				toc.length >= 3 && (
+					<nav class="hmd-toc cl-toc-inline" aria-labelledby="toc-inline-h" data-pagefind-ignore>
+						<h2 class="hmd-toc__title" id="toc-inline-h">On this page</h2>
+						<ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+					</nav>
+				)
+			}
+
+			<div class="hmd-prose">
+				<slot />
+			</div>
+
+			<footer class="cl-pagefoot" data-pagefind-ignore>
+				{editUrl && (
+					<a class="hmd-link" href={`${editBase}${file}`}>
+						Edit this page on GitHub <span aria-hidden="true">↗</span>
+					</a>
+				)}
+				<nav class="cl-prevnext" aria-label="Previous and next page">
+					{prev ? (
+						<a rel="prev" href={url(prev.slug)}>
+							<span class="hmd-eyebrow">Previous</span>
+							<span>← {prev.label}</span>
+						</a>
+					) : <span />}
+					{next && (
+						<a rel="next" href={url(next.slug)}>
+							<span class="hmd-eyebrow">Next</span>
+							<span>{next.label} →</span>
+						</a>
+					)}
+				</nav>
+			</footer>
+		</article>
+
+		{
+			toc.length >= 3 && (
+				<aside class="cl-toc" data-pagefind-ignore>
+					<nav class="hmd-toc hmd-toc--sticky" aria-labelledby="toc-h">
+						<h2 class="hmd-toc__title" id="toc-h">On this page</h2>
+						<ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+					</nav>
+				</aside>
+			)
+		}
+	</div>
+</Base>
