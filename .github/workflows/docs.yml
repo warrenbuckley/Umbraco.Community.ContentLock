@@ -1,0 +1,112 @@
+name: Docs site
+
+# Builds the Astro site in docs/ and publishes it to GitHub Pages
+# (https://warrenbuckley.github.io/Umbraco.Community.ContentLock/, or the custom domain in DOCS_SITE).
+#
+# - Pull requests that touch the docs: type check and build, no deploy. The built site is saved for
+#   docs-preview.yml, which publishes it as a preview on Cloudflare and links it on the pull request.
+#   Every push to the pull request builds a fresh preview.
+# - Pushes to v17/dev that touch the docs: build and deploy.
+#
+# Custom domain (optional): set the repository variables DOCS_SITE (e.g. https://contentlock.hackmakedo.com)
+# and DOCS_BASE (/), add the domain in Settings > Pages, and point a CNAME at warrenbuckley.github.io.
+#
+# One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+on:
+  pull_request:
+    paths:
+      - docs/**
+      - .github/workflows/docs.yml
+  push:
+    branches: [ v17/dev ]
+    paths:
+      - docs/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer pull request build replaces an older one
+concurrency:
+  group: docs-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The build doesn't need git credentials, and its output is uploaded as an artifact
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build
+        env:
+          # Previews are served from the root of their own URL and are kept out of search engines
+          DOCS_BASE: ${{ github.event_name == 'pull_request' && '/' || vars.DOCS_BASE }}
+          DOCS_SITE: ${{ vars.DOCS_SITE }}
+          DOCS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+        run: npm run build
+
+      # Only static files and the pull request number. docs-preview.yml treats both as untrusted, as a
+      # fork's pull request can change what's built.
+      - name: Stage the preview
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/docs-preview"
+          cp -R dist "$RUNNER_TEMP/docs-preview/site"
+          echo "$PR_NUMBER" > "$RUNNER_TEMP/docs-preview/pr-number"
+
+      - name: Upload the preview
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-preview
+          path: ${{ runner.temp }}/docs-preview
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Upload site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/v17/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
