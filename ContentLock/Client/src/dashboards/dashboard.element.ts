@@ -8,6 +8,7 @@ import { ContentLockService } from "../api";
 
 import '../components/table/table.pagelink.element';
 import { ProblemDetailResponse } from "../interfaces/ProblemDetailResponse";
+import { problemNotification } from "../notifications/problemNotification";
 import { CONTENTLOCK_SIGNALR_CONTEXT } from "../globalContexts/contentlock.signalr.context";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
 
@@ -159,12 +160,8 @@ export class ContentLockDashboardElement extends UmbElementMixin(LitElement) {
     // Get the selection currently set
     const { error } = await ContentLockService.bulkUnlock({ body: this._selectedItems });
     if (error) {
-      const errorResponse = error as ProblemDetailResponse;
       this.#notificationCtx?.peek('danger', {
-        data: {
-          headline: errorResponse.title,
-          message: errorResponse.detail
-        }
+        data: problemNotification(error as ProblemDetailResponse, this.localize)
       });
 
       console.error(error);

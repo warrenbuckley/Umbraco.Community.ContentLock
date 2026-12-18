@@ -14,10 +14,18 @@ ContentLock publishes standard Umbraco `INotification` events so you can react t
 | `ContentLockedNotification` | `ContentLockService.TryLockContentAsync()` or `LockContentAsync()`, after a lock is created | `LockItem: ContentLockOverviewItem` |
 | `ContentUnlockedNotification` | `ContentLockService.UnlockContentAsync()` after a lock is removed, and `TryLockContentAsync()` for each lock it releases to stay within the [lock limit](/Umbraco.Community.ContentLock/features/content-locking/#lock-limit) | `ContentKey: Guid`, `UnlockedByUserKey: Guid`, `UnlockedByUserName: string` |
 
-:::tip[Locking from your own code]
-To lock a page on behalf of a user, call `IContentLockService.TryLockContentAsync(contentKey, userKey)`. It applies the same rules as the backoffice: it refuses when someone else holds the lock and applies `ContentLock:LockLimit`. Check `result.Outcome` (`Locked`, `AlreadyLockedByAnotherUser` or `LockLimitReached`). `LockContentAsync` locks without these checks.
+:::tip[Locking and unlocking from your own code]
+To lock or unlock pages on behalf of a user, use the `Try…` methods on `IContentLockService`. They apply the same rules as the backoffice, and each returns a result whose `Outcome` says what happened:
 
-`TryLockContentAsync` saves any released locks and the new lock together, then publishes the notifications. It doesn't push the change to open backoffice sessions over SignalR; the backoffice Lock endpoint does that.
+| Method | Rules | `Outcome` |
+|---|---|---|
+| `TryLockContentAsync(contentKey, userKey)` | Refuses when someone else holds the lock; applies `ContentLock:LockLimit` | `Locked`, `AlreadyLockedByAnotherUser`, `LockLimitReached` |
+| `TryUnlockContentAsync(contentKey, userKey)` | Only the lock holder, or a user with the Unlocker permission; does nothing if the page isn't locked | `Unlocked`, `NotLocked`, `NotAllowed` |
+| `TryBulkUnlockAsync(contentKeys, userKey)` | Needs the Unlocker permission; skips pages that aren't locked | `Unlocked` (with `UnlockedKeys`), `NotAllowed` |
+
+`LockContentAsync` and `UnlockContentAsync` still exist, but they skip these checks.
+
+The `Try…` methods save their changes together, then publish the notifications above, only for what actually changed. They don't push changes to open backoffice sessions over SignalR; the backoffice API endpoints do that.
 :::
 
 ---

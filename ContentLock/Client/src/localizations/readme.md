@@ -46,6 +46,14 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 | contentLockNotification.lockLimitReachedMessage | You can lock up to {0} pages at a time. Unlock one of your pages before locking another. |
 | contentLockNotification.oldestLockReleasedHeader | Oldest lock released |
 | contentLockNotification.oldestLockReleasedMessage | You have reached your lock limit, so your lock on {0} was released to make room. |
+| contentLockNotification.alreadyLockedHeader | Page already locked |
+| contentLockNotification.alreadyLockedMessage | This page is already locked by {0}, so you can't lock it. |
+| contentLockNotification.unlockDeniedHeader | Can't unlock page |
+| contentLockNotification.unlockDeniedMessage | This page is locked by {0}. Only they, or a user with the Unlocker permission, can unlock it. |
+| contentLockNotification.notLockedHeader | Page not locked |
+| contentLockNotification.notLockedMessage | This page isn't locked, so there is nothing to unlock. |
+| contentLockNotification.bulkUnlockDeniedHeader | Can't unlock pages |
+| contentLockNotification.bulkUnlockDeniedMessage | You need the Unlocker permission to unlock pages from the dashboard. |
 
 ### User Group Permission
 

@@ -17,4 +17,7 @@ export interface ProblemDetailResponse {
 
     // Extension sent with type 'ContentLock.LockLimitReached'
     maxLocksPerUser?: number;
+
+    // Extension sent with types 'ContentLock.AlreadyLocked' and 'ContentLock.UnlockDenied': who holds the lock
+    lockedBy?: string;
   }

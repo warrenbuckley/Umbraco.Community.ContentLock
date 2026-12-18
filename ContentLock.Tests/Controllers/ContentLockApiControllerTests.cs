@@ -11,7 +11,6 @@ using ContentLock.Models;
 using NSubstitute;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
-using Umbraco.Cms.Core.Services;
 
 namespace ContentLock.Tests.Controllers;
 
@@ -31,14 +30,9 @@ public class ContentLockApiControllerTests
         IContentLockService contentLockService,
         IContentLockHubEvents hubAllClients,
         IBackOfficeSecurityAccessor accessor
-    ) CreateController(IUser user)
+    ) CreateController(IUser? user)
     {
         var contentLockService = Substitute.For<IContentLockService>();
-        var localizedTextService = Substitute.For<ILocalizedTextService>();
-        // Return a non-null string for any Localize call so ProblemDetailsBuilder doesn't receive nulls
-        localizedTextService
-            .Localize(default, default, default, default)
-            .ReturnsForAnyArgs("Localized error message");
 
         var hubAllClients = Substitute.For<IContentLockHubEvents>();
         var hubClients = Substitute.For<IHubClients<IContentLockHubEvents>>();
@@ -54,7 +48,6 @@ public class ContentLockApiControllerTests
         var controller = new ContentLockApiController(
             accessor,
             contentLockService,
-            localizedTextService,
             hubContext);
 
         return (controller, contentLockService, hubAllClients, accessor);
@@ -78,8 +71,8 @@ public class ContentLockApiControllerTests
         return user;
     }
 
-    private static ContentLockStatus LockedBy(Guid lockerKey) =>
-        new() { IsLocked = true, LockedByKey = lockerKey };
+    private static ContentLockStatus LockedBy(Guid lockerKey, string lockerName = "Someone") =>
+        new() { IsLocked = true, LockedByKey = lockerKey, LockedByName = lockerName };
 
     private static ContentLockOverviewItem SampleOverviewItem(Guid key, Guid lockedByKey) =>
         new()
@@ -150,17 +143,19 @@ public class ContentLockApiControllerTests
     }
 
     [Fact]
-    public async Task LockContentAsync_WhenPageAlreadyLockedByAnotherUser_ReturnsBadRequest()
+    public async Task LockContentAsync_WhenPageAlreadyLockedByAnotherUser_ReturnsAlreadyLockedProblem()
     {
         var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
         var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
         service.TryLockContentAsync(contentKey, userKey)
-            .Returns(LockContentResult.AlreadyLockedByAnotherUser(LockedBy(Guid.NewGuid())));
+            .Returns(LockContentResult.AlreadyLockedByAnotherUser(LockedBy(Guid.NewGuid(), "Bob")));
 
         var result = await controller.LockContentAsync(contentKey);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        var problem = ProblemFrom(result);
+        problem.Type.Should().Be(Constants.ProblemTypes.AlreadyLocked);
+        problem.Extensions.Should().ContainKey("lockedBy").WhoseValue.Should().Be("Bob");
         await hubAll.DidNotReceive().AddLockToClients(Arg.Any<ContentLockOverviewItem>());
     }
 
@@ -181,114 +176,133 @@ public class ContentLockApiControllerTests
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // UnlockContentAsync
+    // UnlockContentAsync — the rules live in IContentLockService.TryUnlockContentAsync
+    // (see ContentLockServiceTryUnlockTests); these tests only cover result → HTTP + SignalR.
     // ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task UnlockContentAsync_WhenLockedBySelf_ReturnsOkAndBroadcasts()
+    public async Task UnlockContentAsync_WhenUnlocked_ReturnsOkAndBroadcasts()
     {
         var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
-        var user = CreateUser(userKey, hasUnlockerPermission: false);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        service.GetLockInfoAsync(contentKey, userKey).Returns(LockedBy(userKey));
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryUnlockContentAsync(contentKey, userKey).Returns(UnlockContentResult.Unlocked(LockedBy(userKey)));
 
         var result = await controller.UnlockContentAsync(contentKey);
 
-        result.Should().BeOfType<OkObjectResult>();
-        await service.Received(1).UnlockContentAsync(contentKey, userKey);
+        result.Should().BeOfType<OkResult>();
         await hubAll.Received(1).RemoveLockToClients(contentKey);
     }
 
     [Fact]
-    public async Task UnlockContentAsync_WhenLockedByOtherUser_WithoutPermission_ReturnsBadRequest()
+    public async Task UnlockContentAsync_WhenNotAllowed_ReturnsUnlockDeniedProblemAndDoesNotBroadcast()
     {
-        var currentUserKey = Guid.NewGuid();
-        var otherUserKey = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
-        var user = CreateUser(currentUserKey, hasUnlockerPermission: false);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        service.GetLockInfoAsync(contentKey, currentUserKey).Returns(LockedBy(otherUserKey));
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryUnlockContentAsync(contentKey, userKey)
+            .Returns(UnlockContentResult.NotAllowed(LockedBy(Guid.NewGuid(), "Bob")));
 
         var result = await controller.UnlockContentAsync(contentKey);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        var problem = ProblemFrom(result);
+        problem.Type.Should().Be(Constants.ProblemTypes.UnlockDenied);
+        problem.Extensions.Should().ContainKey("lockedBy").WhoseValue.Should().Be("Bob");
         await hubAll.DidNotReceive().RemoveLockToClients(Arg.Any<Guid>());
     }
 
     [Fact]
-    public async Task UnlockContentAsync_WhenLockedByOtherUser_WithUnlockerPermission_ReturnsOk()
+    public async Task UnlockContentAsync_WhenNotLocked_ReturnsNotLockedProblemAndDoesNotBroadcast()
     {
-        var currentUserKey = Guid.NewGuid();
-        var otherUserKey = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
         var contentKey = Guid.NewGuid();
-        // Current user has the ContentLock.Unlocker granular permission
-        var user = CreateUser(currentUserKey, hasUnlockerPermission: true);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        service.GetLockInfoAsync(contentKey, currentUserKey).Returns(LockedBy(otherUserKey));
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryUnlockContentAsync(contentKey, userKey).Returns(UnlockContentResult.NotLocked());
 
         var result = await controller.UnlockContentAsync(contentKey);
 
-        result.Should().BeOfType<OkObjectResult>();
-        await service.Received(1).UnlockContentAsync(contentKey, currentUserKey);
-        await hubAll.Received(1).RemoveLockToClients(contentKey);
+        ProblemFrom(result).Type.Should().Be(Constants.ProblemTypes.NotLocked);
+        await hubAll.DidNotReceive().RemoveLockToClients(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task UnlockContentAsync_UsesTheRuleCheckingServiceMethod()
+    {
+        var userKey = Guid.NewGuid();
+        var contentKey = Guid.NewGuid();
+        var (controller, service, _, _) = CreateController(CreateUser(userKey));
+        service.TryUnlockContentAsync(contentKey, userKey).Returns(UnlockContentResult.Unlocked(LockedBy(userKey)));
+
+        await controller.UnlockContentAsync(contentKey);
+
+        await service.Received(1).TryUnlockContentAsync(contentKey, userKey);
+        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // BulkUnlockAsync
+    // BulkUnlockAsync — the rules live in IContentLockService.TryBulkUnlockAsync
     // ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task BulkUnlockAsync_WithoutUnlockerPermission_ReturnsBadRequest()
+    public async Task BulkUnlockAsync_WhenNotAllowed_ReturnsBulkUnlockDeniedProblemAndDoesNotBroadcast()
     {
         var userKey = Guid.NewGuid();
-        var user = CreateUser(userKey, hasUnlockerPermission: false);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        var keys = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        var keys = new[] { Guid.NewGuid() };
+        service.TryBulkUnlockAsync(keys, userKey).Returns(BulkUnlockResult.NotAllowed());
 
         var result = await controller.BulkUnlockAsync(keys);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        ProblemFrom(result).Type.Should().Be(Constants.ProblemTypes.BulkUnlockDenied);
         await hubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
     }
 
     [Fact]
-    public async Task BulkUnlockAsync_WithUnlockerPermission_UnlocksAllAndBroadcasts()
+    public async Task BulkUnlockAsync_BroadcastsOnlyThePagesThatWereUnlocked()
     {
         var userKey = Guid.NewGuid();
-        var user = CreateUser(userKey, hasUnlockerPermission: true);
-        var (controller, service, hubAll, _) = CreateController(user);
-
-        var keys = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey, hasUnlockerPermission: true));
+        var wasLocked = Guid.NewGuid();
+        var wasNotLocked = Guid.NewGuid();
+        var keys = new[] { wasLocked, wasNotLocked };
+        service.TryBulkUnlockAsync(keys, userKey).Returns(BulkUnlockResult.Unlocked([wasLocked]));
 
         var result = await controller.BulkUnlockAsync(keys);
 
         result.Should().BeOfType<OkResult>();
-        // Each key should be unlocked individually
-        foreach (var key in keys)
-        {
-            await service.Received(1).UnlockContentAsync(key, userKey);
-        }
-        // A single broadcast for all keys
-        await hubAll.Received(1).RemoveLocksToClients(Arg.Is<IEnumerable<Guid>>(k => k.SequenceEqual(keys)));
+        await hubAll.Received(1).RemoveLocksToClients(
+            Arg.Is<IEnumerable<Guid>>(k => k.SequenceEqual(new[] { wasLocked })));
     }
 
     [Fact]
-    public async Task BulkUnlockAsync_WithEmptyList_WithUnlockerPermission_ReturnsOkWithNoUnlocks()
+    public async Task BulkUnlockAsync_WhenNothingWasUnlocked_DoesNotBroadcast()
     {
         var userKey = Guid.NewGuid();
-        var user = CreateUser(userKey, hasUnlockerPermission: true);
-        var (controller, service, hubAll, _) = CreateController(user);
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey, hasUnlockerPermission: true));
+        service.TryBulkUnlockAsync(Arg.Any<IEnumerable<Guid>>(), userKey).Returns(BulkUnlockResult.Unlocked([]));
 
-        var result = await controller.BulkUnlockAsync(Enumerable.Empty<Guid>());
+        var result = await controller.BulkUnlockAsync([]);
 
         result.Should().BeOfType<OkResult>();
-        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await hubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
     }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // No backoffice user: every endpoint returns 401 and never calls the service
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AllEndpoints_WithoutABackofficeUser_ReturnUnauthorized()
+    {
+        var (controller, service, _, _) = CreateController(user: null);
+
+        (await controller.LockContentAsync(Guid.NewGuid())).Should().BeOfType<UnauthorizedResult>();
+        (await controller.UnlockContentAsync(Guid.NewGuid())).Should().BeOfType<UnauthorizedResult>();
+        (await controller.BulkUnlockAsync([Guid.NewGuid()])).Should().BeOfType<UnauthorizedResult>();
+
+        service.ReceivedCalls().Should().BeEmpty();
+    }
+
+    private static ProblemDetails ProblemFrom(IActionResult result) =>
+        result.Should().BeOfType<BadRequestObjectResult>().Subject.Value.Should().BeOfType<ProblemDetails>().Subject;
 }
