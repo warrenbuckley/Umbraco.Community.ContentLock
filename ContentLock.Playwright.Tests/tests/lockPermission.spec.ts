@@ -13,19 +13,29 @@ import { contentLockApi, documentKey, lockNode, managementApi } from '../code/lo
 
 const warrenAuthFile = path.join(__dirname, '../playwright/.auth/user.json');
 
+const teamLeadAuthFile = path.join(__dirname, '../playwright/.auth/teamlead.json');
+
 const teamLeadsGroup = 'Team Leads (ContentLock E2E)';
-const teamLead = { name: 'Team Lead', email: 'teamlead@hackmakedo.com', password: 'password1234' };
 
 test.use({
     storageState: warrenAuthFile,
     viewport: { width: 1920, height: 1080 },
 });
 
-/** Sets the Team Leads group's permissions, creating the group and its user the first time. Runs as Warren (an admin). */
+/**
+ * Sets the Team Leads group's permissions (as Warren, an admin). The group and the team lead user are created once,
+ * by the ContentLock.E2E AddTeamLeadTestUser migration; tests don't create users or change passwords, because that
+ * revokes sign-in tokens and was slow and flaky on CI.
+ */
 async function setTeamLeadPermissions(page: Page, permissions: string[]) {
-    const group = {
+    const groups = await managementApi(page, 'GET', 'user-group?skip=0&take=100');
+    expect(groups.ok(), `reading user groups: ${await groups.text()}`).toBeTruthy();
+    const group = (await groups.json()).items.find((g: { name: string }) => g.name === teamLeadsGroup);
+    expect(group, `the ${teamLeadsGroup} group (created by the ContentLock.E2E migration)`).toBeTruthy();
+
+    const response = await managementApi(page, 'PUT', `user-group/${group.id}`, {
         name: teamLeadsGroup,
-        alias: 'teamLeadsContentLockE2E',
+        alias: group.alias,
         icon: 'icon-users',
         sections: ['Umb.Section.Content'],
         languages: [],
@@ -34,46 +44,16 @@ async function setTeamLeadPermissions(page: Page, permissions: string[]) {
         mediaRootAccess: true,
         fallbackPermissions: ['Umb.Document.Read', ...permissions],
         permissions: [],
-    };
-
-    const ok = async (response: Awaited<ReturnType<typeof managementApi>>, what: string) => {
-        expect(response.ok(), `${what}: ${await response.text()}`).toBeTruthy();
-        return response;
-    };
-    const idFrom = (response: Awaited<ReturnType<typeof managementApi>>) => response.headers()['location'].split('/').pop()!;
-
-    const groups = (await (await ok(await managementApi(page, 'GET', 'user-group?skip=0&take=100'), 'reading user groups')).json()).items;
-    let groupId: string = groups.find((g: { name: string }) => g.name === teamLeadsGroup)?.id;
-    if (groupId) {
-        await ok(await managementApi(page, 'PUT', `user-group/${groupId}`, group), 'updating the Team Leads group');
-    } else {
-        groupId = idFrom(await ok(await managementApi(page, 'POST', 'user-group', group), 'creating the Team Leads group'));
-    }
-
-    const users = (await (await ok(await managementApi(page, 'GET', `filter/user?skip=0&take=10&filter=${teamLead.email}`), 'finding the team lead')).json()).items;
-    const userId: string = users.length > 0
-        ? users[0].id
-        : idFrom(await ok(await managementApi(page, 'POST', 'user', {
-            email: teamLead.email, userName: teamLead.email, name: teamLead.name, kind: 'Default', userGroupIds: [{ id: groupId }],
-        }), 'creating the team lead'));
-
-    // Set every time, not only on creation: if an earlier run stopped after creating the user, the password was never set
-    await ok(await managementApi(page, 'POST', `user/${userId}/change-password`, { newPassword: teamLead.password }), "setting the team lead's password");
+    });
+    expect(response.ok(), `updating the ${teamLeadsGroup} group: ${await response.text()}`).toBeTruthy();
 }
 
-/** Logs in as the team lead in a second browser context. */
+/** Opens the backoffice as the team lead (saved sign-in from auth.teamlead.setup.ts) in a second browser context. */
 async function openAsTeamLead(browser: Browser): Promise<Page> {
-    // Signed out: newContext would otherwise reuse Warren's storageState from test.use
-    const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1920, height: 1080 }, ignoreHTTPSErrors: true });
+    const context = await browser.newContext({ storageState: teamLeadAuthFile, viewport: { width: 1920, height: 1080 }, ignoreHTTPSErrors: true });
     const page = await context.newPage();
-    const ui = new UiHelpers(page);
-
-    await page.goto('/umbraco');
-    await ui.login.enterEmail(teamLead.email);
-    await ui.login.enterPassword(teamLead.password);
-    await ui.login.clickLoginButton();
+    await page.goto('/umbraco/section/content');
     await page.waitForLoadState('networkidle');
-    await ui.login.goToSection(ConstantHelper.sections.content, false);
     return page;
 }
 
@@ -95,8 +75,6 @@ test.afterEach(async ({ umbracoApi }) => {
 });
 
 test.describe('Lock permission (#48)', () => {
-    // Each test sets up the Team Leads group and signs in a second user; the first Management API calls on a cold CI server are slow
-    test.describe.configure({ timeout: 90_000 });
 
     test('a user with the Lock permission sees the Lock action', async ({ page, umbracoUi }) => {
         // Warren is an Administrator; the migration gave every existing group the Lock permission
