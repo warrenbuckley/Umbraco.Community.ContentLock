@@ -63,6 +63,13 @@ namespace ContentLock.Controllers
                         .WithExtension("lockedBy", result.ExistingLock.LockedByName ?? string.Empty)
                         .Build());
 
+                case LockContentOutcome.NotAllowed:
+                    return BadRequest(new ProblemDetailsBuilder()
+                        .WithType(Constants.ProblemTypes.LockDenied)
+                        .WithTitle("Can't lock page")
+                        .WithDetail("You don't have permission to lock pages. Ask an administrator to give your user group the Lock permission.")
+                        .Build());
+
                 case LockContentOutcome.LockLimitReached:
                     return BadRequest(new ProblemDetailsBuilder()
                         .WithType(Constants.ProblemTypes.LockLimitReached)
