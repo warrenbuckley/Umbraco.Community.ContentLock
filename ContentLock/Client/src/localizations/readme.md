@@ -46,6 +46,8 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 | contentLockNotification.lockLimitReachedMessage | You can lock up to {0} pages at a time. Unlock one of your pages before locking another. |
 | contentLockNotification.oldestLockReleasedHeader | Oldest lock released |
 | contentLockNotification.oldestLockReleasedMessage | You have reached your lock limit, so your lock on {0} was released to make room. |
+| contentLockNotification.lockDeniedHeader | Can't lock page |
+| contentLockNotification.lockDeniedMessage | You don't have permission to lock pages. Ask an administrator to give your user group the Lock permission. |
 | contentLockNotification.alreadyLockedHeader | Page already locked |
 | contentLockNotification.alreadyLockedMessage | This page is already locked by {0}, so you can't lock it. |
 | contentLockNotification.unlockDeniedHeader | Can't unlock page |
@@ -61,7 +63,9 @@ https://docs.umbraco.com/umbraco-cms/tutorials/creating-a-custom-dashboard/addin
 |------------------------------------------|----------------------------------------------------------------------|
 | contentLockPermission.group              | Content Lock                                                         |
 | contentLockPermission.label              | Unlocker                                                             |
-| contentLockPermission.description        | Allows the group of users to unlock a document that is locked by another user. |
+| contentLockPermission.description        | Allows the group of users to unlock a document that is locked by another user, and to bulk unlock from the Content Lock dashboard. |
+| contentLockPermission.lockLabel          | Lock                                                                 |
+| contentLockPermission.lockDescription    | Allows the group of users to lock a document so that others can't edit it. Users can always unlock their own locks, even without this permission. |
 
 ### Modals
 
@@ -136,7 +140,9 @@ export default {
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
         label: 'Unlocker',
-        description: 'Allows the group of users to unlock a document that is locked by another user.',
+        description: 'Allows the group of users to unlock a document that is locked by another user, and to bulk unlock from the Content Lock dashboard.',
+        lockLabel: 'Lock',
+        lockDescription: 'Allows the group of users to lock a document so that others can\'t edit it. Users can always unlock their own locks, even without this permission.',
     },
     contentLockUsersModal: {
         modalHeader: 'Who\'s online?',

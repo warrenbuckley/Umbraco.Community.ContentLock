@@ -26,6 +26,8 @@ export default {
         lockLimitReachedMessage: 'You can lock up to {0} pages at a time. Unlock one of your pages before locking another.',
         oldestLockReleasedHeader: 'Oldest lock released',
         oldestLockReleasedMessage: 'You have reached your lock limit, so your lock on {0} was released to make room.',
+        lockDeniedHeader: 'Can\'t lock page',
+        lockDeniedMessage: 'You don\'t have permission to lock pages. Ask an administrator to give your user group the Lock permission.',
         alreadyLockedHeader: 'Page already locked',
         alreadyLockedMessage: 'This page is already locked by {0}, so you can\'t lock it.',
         unlockDeniedHeader: 'Can\'t unlock page',
@@ -38,7 +40,9 @@ export default {
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use
         label: 'Unlocker',
-        description: 'Allows the group of users to unlock a document that is locked by another user.',
+        description: 'Allows the group of users to unlock a document that is locked by another user, and to bulk unlock from the Content Lock dashboard.',
+        lockLabel: 'Lock',
+        lockDescription: 'Allows the group of users to lock a document so that others can\'t edit it. Users can always unlock their own locks, even without this permission.',
     },
     contentLockUsersModal: {
         modalHeader: 'Who\'s online?',
