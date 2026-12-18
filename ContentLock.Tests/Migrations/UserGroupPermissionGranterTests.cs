@@ -72,7 +72,7 @@ public class UserGroupPermissionGranterTests
     }
 
     [Fact]
-    public async Task ReadsEveryPageOfGroups()
+    public async Task ReadsAllGroupsInOneCall()
     {
         var groups = Enumerable.Range(1, 250).Select(i => Group($"Group {i}")).ToList();
         var service = Service(groups);
@@ -80,6 +80,7 @@ public class UserGroupPermissionGranterTests
         await Grant(service);
 
         groups.Should().OnlyContain(g => g.Permissions.Contains(Lock));
+        await service.Received(1).GetAllAsync(Arg.Any<int>(), Arg.Any<int>());
     }
 
     [Fact]
