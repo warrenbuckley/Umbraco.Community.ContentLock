@@ -31,6 +31,13 @@ test('stall repro: save the team lead group while the team lead is signed in', a
     test.setTimeout(30 * 60 * 1000);
     const iterations = Number(process.env.STALL_ITERATIONS ?? 40);
 
+    // Open the backoffice first so the saved sign-in is refreshed: by the time this spec runs (last), the token
+    // in the saved storage state may have been revoked by OpenIddict's replay protection.
+    await page.goto('/umbraco/section/content');
+    await page.waitForLoadState('networkidle');
+    const probe = await managementApi(page, 'GET', 'user/current');
+    console.log(`signed in as Warren: status ${probe.status()}`);
+
     const home = await documentKey(page, 'Home');
     const groups = await (await managementApi(page, 'GET', 'user-group?skip=0&take=100')).json();
     const group = groups.items.find((g: { name: string }) => g.name === teamLeadsGroup);
