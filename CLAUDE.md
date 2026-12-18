@@ -49,6 +49,7 @@
 ├── ContentLock.Website/          # Umbraco test site for local development
 ├── ContentLock.E2E/              # E2E test project (.csproj)
 ├── ContentLock.Playwright.Tests/ # Playwright E2E tests (TypeScript)
+├── docs/                         # Docs site (Astro), default branch only: see Docs below
 ├── build.ps1                     # PowerShell script to pack the NuGet package
 ├── appsettings-schema.umbraco.community.contentlock.json  # JSON schema for appsettings
 └── Umbraco.Community.ContentLock.slnx  # Solution file
@@ -189,6 +190,10 @@ The two are independent: Unlocker doesn't imply Lock.
 ## i18n
 
 Translations live in `ContentLock/Client/src/localizations/`. The English file (`en.ts`) is the source of truth. When adding new UI strings, add them to `en.ts` only (missing keys fall back to English); translations come from native-speaker contributions. See `src/localizations/readme.md` for the full key reference table.
+
+## Docs
+
+The docs site (`docs/`, published to GitHub Pages from `v17/dev`) covers **every version** and lives **only on the default branch**. Other version branches (`v18/dev`, `v19/dev`) have no `docs/` folder. For a feature on another version branch, put its docs change in the default-branch PR (or a docs-only PR against the default branch), and mark version-specific content with a version chip or a `:::note[Umbraco 19+]` callout. See `docs/README.md` (#179).
 
 ## E2E Tests
 

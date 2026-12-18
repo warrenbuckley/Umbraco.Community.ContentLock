@@ -38,6 +38,15 @@ description: One sentence that answers what the page is about.
 - **Code**: fenced blocks get the language tag and a Copy button. Add a filename with `title="appsettings.json"`; mark lines with `// [!code highlight]`, `// [!code ++]` or `// [!code --]`.
 - **Version chips**: in MDX, `import Badge from '../../components/Badge.astro';` then `<Badge text="17.1.0+" />`.
 
+## One site for every version
+
+The docs cover every supported version of the package (15.x to 18.x and later) and live **only on the default branch** (`v17/dev` for now). The other version branches, such as `v18/dev`, have no `docs/` folder.
+
+- **Feature pull requests on another version branch don't change `docs/`.** Make the docs change in the pull request for the default branch. If the feature only exists on another branch, open a docs-only pull request against the default branch.
+- **Mark what only applies to some versions** instead of keeping a copy of the docs per version: a version chip (`<Badge text="18.1.0+" />`, see above) or a callout such as `:::note[Umbraco 19+]`.
+- **Supported Versions** in `getting-started/introduction.md` lists every package version. Add a row for each new major version.
+- When the default branch changes, move `docs/` to it and update the branch check in `.github/workflows/docs.yml` (`refs/heads/v17/dev`) and the deploy trigger. The site URL doesn't change.
+
 ## Design
 
 The look comes from the Hack Make Do design system (November 2026):
