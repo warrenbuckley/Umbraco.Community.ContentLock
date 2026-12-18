@@ -4,6 +4,7 @@ import { UMB_NOTIFICATION_CONTEXT, UmbNotificationContext } from "@umbraco-cms/b
 import { ContentLockService } from "../api";
 import { ProblemDetailResponse } from "../interfaces/ProblemDetailResponse";
 import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
+import { problemNotification } from "../notifications/problemNotification";
 
 export class UnlockDocumentEntityAction extends UmbEntityActionBase<never> {
     
@@ -33,14 +34,9 @@ export class UnlockDocumentEntityAction extends UmbEntityActionBase<never> {
         });
 
         if(error) {
-            const errorResponse = error as ProblemDetailResponse;
             this.#notificationCtx?.peek('danger', {
-                data: {
-                    headline: errorResponse.title,
-                    message: errorResponse.detail
-                }
+                data: problemNotification(error as ProblemDetailResponse, this.#localize)
             });
-
             return;
         }
 
