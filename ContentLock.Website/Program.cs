@@ -8,6 +8,9 @@ builder.CreateUmbracoBuilder()
 
 WebApplication app = builder.Build();
 
+// DIAGNOSTIC for #176 (draft branch only): no-op unless STALL_DIAG_DIR is set
+app.UseStallWatchdog();
+
 await app.BootUmbracoAsync();
 
 

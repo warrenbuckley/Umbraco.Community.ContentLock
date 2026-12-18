@@ -104,10 +104,17 @@ jobs:
     - name: Create media directory
       run: mkdir -p ContentLock.Website/wwwroot/media
 
+    # DIAGNOSTIC for #176 (draft branch only): dump the test site's stacks when a request stalls
+    - name: Install dotnet-stack
+      run: dotnet tool install dotnet-stack --tool-path "$RUNNER_TEMP/dntools"
+
     - name: Run Playwright tests
-      run: npx playwright test
+      run: npx playwright test --repeat-each=4
       working-directory: 'ContentLock.Playwright.Tests'
       env:
+        STALL_DIAG_DIR: ${{ runner.temp }}/stall
+        STALL_DIAG_TOOL: ${{ runner.temp }}/dntools/dotnet-stack
+        STALL_ITERATIONS: '60'
         DEBUG: 'pw:webserver'
         # Load appsettings.Development.json so Umbraco gets the SQLite connection string
         # and InstallUnattended: true — without this the DB is missing and Umbraco shows
@@ -127,3 +134,11 @@ jobs:
         name: playwright-test-results
         path: ContentLock.Playwright.Tests/test-results/
         retention-days: 30
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() }}
+      with:
+        name: stall-dumps
+        path: ${{ runner.temp }}/stall/
+        retention-days: 14
+        if-no-files-found: warn
