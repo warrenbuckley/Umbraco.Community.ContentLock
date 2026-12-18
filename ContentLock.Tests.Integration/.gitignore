@@ -1,0 +1,5 @@
+# Copied in at build time by the Clean starter kit and Umbraco's build targets (via the ContentLock.Website reference)
+/Views/
+/wwwroot/
+/appsettings-schema*.json
+/umbraco-package-schema.json
