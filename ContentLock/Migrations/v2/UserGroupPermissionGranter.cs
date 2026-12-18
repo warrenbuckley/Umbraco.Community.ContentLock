@@ -9,8 +9,6 @@ namespace ContentLock.Migrations.v2
     /// </summary>
     internal sealed class UserGroupPermissionGranter
     {
-        private const int PageSize = 100;
-
         private readonly IUserGroupService _userGroupService;
         private readonly ILogger _logger;
 
@@ -23,14 +21,9 @@ namespace ContentLock.Migrations.v2
         /// <summary>Adds <paramref name="permission"/> to every user group that doesn't already have it.</summary>
         public async Task GrantToAllGroupsAsync(string permission)
         {
-            // Read every group first, so updating groups can't shift the pages being read
-            var groups = new List<IUserGroup>();
-            for (var skip = 0; ; skip += PageSize)
-            {
-                var page = await _userGroupService.GetAllAsync(skip, PageSize);
-                groups.AddRange(page.Items);
-                if (skip + PageSize >= page.Total) break;
-            }
+            // One call: GetAllAsync loads every group and only applies skip/take in memory, so paging gains nothing.
+            // Read them all before updating any.
+            var groups = (await _userGroupService.GetAllAsync(0, int.MaxValue)).Items.ToList();
 
             foreach (var group in groups)
             {
