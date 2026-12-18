@@ -190,6 +190,10 @@ The two are independent: Unlocker doesn't imply Lock.
 
 Translations live in `ContentLock/Client/src/localizations/`. The English file (`en.ts`) is the source of truth. When adding new UI strings, add them to `en.ts` only (missing keys fall back to English); translations come from native-speaker contributions. See `src/localizations/readme.md` for the full key reference table.
 
+## Docs
+
+The docs site covers **every version** and lives **only on the default branch** (`v17/dev`). This branch has no docs, only `docs/README.md` pointing there. For a feature on this branch, put its docs change in a PR against `v17/dev`, and mark version-specific content with a version chip or a `:::note[Umbraco 19+]` callout (#179).
+
 ## E2E Tests
 
 Playwright tests are in `ContentLock.Playwright.Tests/`. The `ContentLock.E2E` project is the C# companion. Tests use a special `RemoveAllLocksToClients` SignalR event for cleanup between test runs.
