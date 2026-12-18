@@ -19,8 +19,8 @@ To lock or unlock pages on behalf of a user, use the `Try…` methods on `IConte
 
 | Method | Rules | `Outcome` |
 |---|---|---|
-| `TryLockContentAsync(contentKey, userKey)` | Refuses when someone else holds the lock; applies `ContentLock:LockLimit` | `Locked`, `AlreadyLockedByAnotherUser`, `LockLimitReached` |
-| `TryUnlockContentAsync(contentKey, userKey)` | Only the lock holder, or a user with the Unlocker permission; does nothing if the page isn't locked | `Unlocked`, `NotLocked`, `NotAllowed` |
+| `TryLockContentAsync(contentKey, userKey)` | Needs the [Lock permission](/permissions/); refuses when someone else holds the lock; applies `ContentLock:LockLimit` | `Locked`, `NotAllowed`, `AlreadyLockedByAnotherUser`, `LockLimitReached` |
+| `TryUnlockContentAsync(contentKey, userKey)` | Only the lock holder (no permission needed), or a user with the Unlocker permission; does nothing if the page isn't locked | `Unlocked`, `NotLocked`, `NotAllowed` |
 | `TryBulkUnlockAsync(contentKeys, userKey)` | Needs the Unlocker permission; skips pages that aren't locked | `Unlocked` (with `UnlockedKeys`), `NotAllowed` |
 
 `LockContentAsync` and `UnlockContentAsync` still exist, but they skip these checks.

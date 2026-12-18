@@ -63,7 +63,7 @@
 - **`ContentLockHub`** — SignalR hub (route: `/umbraco/ContentLockHub`). Tracks connected users with a `ConcurrentDictionary<Guid, ConcurrentHashSet<string>>` (one user can have multiple tabs/connections). On connect, sends the caller the current lock list, connected user list, and current options. Uses `IOptionsMonitor` to reactively push option changes to all clients.
 - **`IsLockedFlagProvider`** — Implements `IFlagProvider` to attach a `Umbraco.ContentLock.Locked` flag to `DocumentTreeItemResponseModel`, `DocumentCollectionResponseModel`, and `DocumentItemResponseModel`. Used by the frontend to show visual lock indicators.
 - **Notification Handlers** — `ContentDeletingNotificationHandler` and `ContentMovingToRecycleBinHandler` auto-unlock items when they are deleted or moved to the recycle bin (cancels the operation if a different user tries to delete a locked item).
-- **`ContentLockMigrationPlan`** — `PackageMigrationPlan` with two steps: create the DB table, add the `ContentLock.Unlocker` permission to the Administrators user group.
+- **`ContentLockMigrationPlan`** — `PackageMigrationPlan` with three steps: create the DB table, add the `ContentLock.Unlocker` permission to the Administrators user group, add the `ContentLock.Lock` permission to every existing user group.
 - **`ContentLockOptions`** — Bound to the `ContentLock` appsettings section. Supports reactive updates via `IOptionsMonitor`.
 
 ### Frontend (TypeScript / Lit / Umbraco Bellissima)
@@ -72,7 +72,7 @@ All frontend extensions are registered as Umbraco extension manifests (loaded fr
 
 - **Entry point** — On init, appends a `CanShowCommonActions` condition to core Umbraco actions (SaveAndPublish, Save, Publish, Unpublish, RecycleBin.Trash, Rollback, MoveTo, Delete, DuplicateTo) so they are hidden when a node is locked by someone else.
 - **`ContentLockSignalrContext`** — Global Umbraco context that manages the SignalR connection. Maintains observable state for `contentLocks`, `connectedUserKeys`, and `contentLockOptions`. All UI components observe from this context.
-- **Conditions** — `ShowLock`, `ShowUnlock`, `ShowLockedStatus`, `ShowPreview`, `EnableOnlineUsers`, `CanShowCommonActions`
+- **Conditions** — `ShowLock` (also needs the Lock permission), `ShowUnlock`, `ShowLockedStatus`, `ShowPreview`, `EnableOnlineUsers`, `CanShowCommonActions`
 - **Dashboard** — Shows a table of all locked nodes with bulk unlock capability.
 - **Header App** — Shows the number of other online backoffice users; clicking opens a modal listing them. Only shown when `OnlineUsers.Enable` is true.
 - **Workspace Footer App** — Displays a banner on locked nodes showing who has the lock.
@@ -179,11 +179,12 @@ SignalR events (server → client):
 
 ## Permissions
 
-The `ContentLock.Unlocker` granular permission (`Constants.Permission`) allows a user to:
-- Unlock a node locked by another user (single unlock)
-- Perform bulk unlocks from the dashboard
+Two document permissions (`entityUserPermission` verbs), checked group-wide only (per-page settings are ignored, see #173):
 
-This permission is automatically added to the **Administrators** user group on first install via the migration plan.
+- **Lock** (`ContentLock.Lock`, `Constants.LockPermission`) — needed to lock a page. Checked in `TryLockContentAsync` (server) and the `ShowLock` condition (client, via the current user's `fallbackPermissions`). Releasing your own lock never needs it. Migration step `AddLockPermissionToUserGroups` gives it to every user group that exists when it runs (install and upgrade).
+- **Unlocker** (`ContentLock.Unlocker`, `Constants.Permission`) — unlock a node locked by another user, and bulk unlock from the dashboard. Added to the **Administrators** group on first install.
+
+The two are independent: Unlocker doesn't imply Lock.
 
 ## i18n
 
