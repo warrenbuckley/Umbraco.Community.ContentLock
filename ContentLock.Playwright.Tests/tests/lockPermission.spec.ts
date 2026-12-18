@@ -90,7 +90,8 @@ test.describe('Lock permission (#48)', () => {
         const lead = await openAsTeamLead(browser);
         try {
             await openActionsMenu(lead, 'Home');
-            await expect(lead.getByTestId('entity-action:Umb.EntityAction.Document.Notifications')).toBeVisible();
+            // The menu item, not the Notifications button Umbraco sometimes shows as well
+            await expect(lead.locator('uui-menu-item[data-mark="entity-action:Umb.EntityAction.Document.Notifications"]')).toBeVisible();
             await expect(lockAction(lead)).toHaveCount(0);
         } finally {
             await lead.context().close();
