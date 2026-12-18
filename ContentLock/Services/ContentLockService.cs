@@ -172,6 +172,13 @@ namespace ContentLock.Services
 
         public async Task<LockContentResult> TryLockContentAsync(Guid contentKey, Guid userKey)
         {
+            // Only users with the Lock permission can take a lock (releasing your own lock needs no permission)
+            var user = await _userService.GetAsync(userKey);
+            if (user?.HasContentLockPermission() is not true)
+            {
+                return LockContentResult.NotAllowed();
+            }
+
             var releasedLocks = new List<ContentLockOverviewItem>();
             ContentLockOverviewItem lockItem;
 

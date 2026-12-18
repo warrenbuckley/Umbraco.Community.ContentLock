@@ -4,7 +4,15 @@ namespace ContentLock
     {
         public const string ApiName = "contentlock";
 
+        /// <summary>
+        /// The Unlocker permission: unlock pages locked by other users, and bulk unlock from the dashboard.
+        /// </summary>
         public const string Permission = "ContentLock.Unlocker";
+
+        /// <summary>
+        /// The Lock permission: lock a page. It doesn't affect unlocking: anyone can always release their own lock.
+        /// </summary>
+        public const string LockPermission = "ContentLock.Lock";
 
         /// <summary>
         /// Values of <c>ProblemDetails.Type</c> returned by the ContentLock API, so the backoffice
@@ -14,6 +22,9 @@ namespace ContentLock
         {
             /// <summary>The user already holds the maximum number of locks (see <c>ContentLock:LockLimit</c>).</summary>
             public const string LockLimitReached = "ContentLock.LockLimitReached";
+
+            /// <summary>The user doesn't have the Lock permission.</summary>
+            public const string LockDenied = "ContentLock.LockDenied";
 
             /// <summary>Another user already holds the lock on the page. Extension: <c>lockedBy</c> (their name).</summary>
             public const string AlreadyLocked = "ContentLock.AlreadyLocked";
