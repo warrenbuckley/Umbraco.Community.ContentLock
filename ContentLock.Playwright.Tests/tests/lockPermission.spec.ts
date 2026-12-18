@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { test } from '../code/base';
-import { ConstantHelper, UiHelpers } from '@umbraco/playwright-testhelpers';
+import { ConstantHelper, UiHelpers } from '@umbraco-cms/acceptance-test-helpers';
 import { Browser, expect, Page } from '@playwright/test';
 import { contentLockApi, documentKey, lockNode, managementApi } from '../code/locking';
 
