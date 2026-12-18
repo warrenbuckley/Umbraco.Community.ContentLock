@@ -133,20 +133,29 @@ test.describe('Lock permission (#48)', () => {
     });
 
     test('a user can release their own lock after the Lock permission is removed', async ({ page, browser }) => {
-        const about = await documentKey(page, 'About');
+        const home = await documentKey(page, 'Home');
         await setTeamLeadPermissions(page, ['ContentLock.Lock']);
 
         const lead = await openAsTeamLead(browser);
         try {
-            expect((await contentLockApi(lead, 'GET', `Lock/${about}`)).status()).toBe(200);
+            expect((await contentLockApi(lead, 'GET', `Lock/${home}`)).status()).toBe(200);
 
             // An admin removes the Lock permission while the page is still locked
             await setTeamLeadPermissions(page, []);
-            const relock = await contentLockApi(lead, 'GET', `Lock/${about}`);
+            const relock = await contentLockApi(lead, 'GET', `Lock/${home}`);
             expect((await relock.json()).type).toBe('ContentLock.LockDenied');
 
-            // Releasing their own lock still works
-            const response = await contentLockApi(lead, 'GET', `Unlock/${about}`);
+            // Reload, so the backoffice has the team lead's new permissions: Unlock is still offered for their own lock
+            await lead.reload();
+            await lead.waitForLoadState('networkidle');
+            await openActionsMenu(lead, 'Home');
+            const unlockItem = lead.locator('uui-menu-item[data-mark="entity-action:contentlock.entityaction.document.unlock"]');
+            await expect(unlockItem).toBeVisible();
+            await expect(lockAction(lead)).toHaveCount(0);
+
+            const unlocked = lead.waitForResponse((r) => r.url().includes('/umbraco/contentlock/api/v1/Unlock/'));
+            await unlockItem.click();
+            const response = await unlocked;
             expect(response.status(), await response.text()).toBe(200);
         } finally {
             await lead.context().close();
