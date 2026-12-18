@@ -136,18 +136,25 @@ test.describe('Lock permission (#48)', () => {
         const home = await documentKey(page, 'Home');
         await setTeamLeadPermissions(page, ['ContentLock.Lock']);
 
+        // The team lead locks Home, then signs out of the backoffice
+        const before = await openAsTeamLead(browser);
+        try {
+            expect((await contentLockApi(before, 'GET', `Lock/${home}`)).status()).toBe(200);
+        } finally {
+            await before.context().close();
+        }
+
+        // An admin removes the Lock permission while the page is still locked.
+        // This is done while the team lead is signed out: saving a user group while one of its members is signed in
+        // sometimes stalled the test server for ~30 s on CI (#176).
+        await setTeamLeadPermissions(page, []);
+
         const lead = await openAsTeamLead(browser);
         try {
-            expect((await contentLockApi(lead, 'GET', `Lock/${home}`)).status()).toBe(200);
-
-            // An admin removes the Lock permission while the page is still locked
-            await setTeamLeadPermissions(page, []);
             const relock = await contentLockApi(lead, 'GET', `Lock/${home}`);
             expect((await relock.json()).type).toBe('ContentLock.LockDenied');
 
-            // Reload, so the backoffice has the team lead's new permissions: Unlock is still offered for their own lock
-            await lead.reload();
-            await lead.waitForLoadState('networkidle');
+            // Unlock is still offered for their own lock (and Lock isn't), and it works
             await openActionsMenu(lead, 'Home');
             const unlockItem = lead.locator('uui-menu-item[data-mark="entity-action:contentlock.entityaction.document.unlock"]');
             await expect(unlockItem).toBeVisible();
