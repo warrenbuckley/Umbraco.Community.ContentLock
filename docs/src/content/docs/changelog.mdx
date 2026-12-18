@@ -3,7 +3,7 @@ title: Changelog
 description: Release history for Umbraco.Community.ContentLock.
 ---
 
-import { Badge } from '@astrojs/starlight/components';
+import Badge from '../../components/Badge.astro';
 
 Full release history for `Umbraco.Community.ContentLock`. For full diff details see the [GitHub repository](https://github.com/warrenbuckley/Umbraco.Community.ContentLock).
 
@@ -11,7 +11,7 @@ Full release history for `Umbraco.Community.ContentLock`. For full diff details 
 
 ## Umbraco 17
 
-### 17.2.1 <Badge text="14 Dec 2026" variant="note" size="small" />
+### 17.2.1 <Badge text="14 Dec 2026" />
 
 **Security release: please upgrade.** If you configured a TURN server provider for audio calling, also rotate those credentials.
 
@@ -19,24 +19,24 @@ Full release history for `Umbraco.Community.ContentLock`. For full diff details 
 - **Security:** audio calling hub methods did not check the calling user was part of the call, so any backoffice user could answer, signal, decline or end other users' calls. The hub now checks call membership and enforces `WebRTC:Enable` ([GHSA-qp97-622q-pg9j](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/security/advisories/GHSA-qp97-622q-pg9j))
 - Fixed a memory leak where every SignalR hub instance stayed subscribed to options changes, and options changes were broadcast once per leaked hub ([#140](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/140)). Thank you to Patrick Bach for finding this in production and fixing it ([#139](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/pull/139))
 
-### 17.2.0 <Badge text="28 Jul 2026" variant="note" size="small" />
+### 17.2.0 <Badge text="28 Jul 2026" />
 
 - **Notification events** — ContentLock now publishes standard Umbraco `INotification` events for lock/unlock and call activity (`ContentLockedNotification`, `ContentUnlockedNotification`, `CallInitiatedNotification`, `CallDeclinedNotification`, `CallMissedNotification`, `CallEndedNotification`), so consumers can react via ordinary `INotificationHandler<T>` handlers ([#113](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/113))
-- Added [Notifications reference documentation](/Umbraco.Community.ContentLock/reference/notifications/)
+- Added [Notifications reference documentation](/reference/notifications/)
 
-### 17.1.1 <Badge text="14 May 2026" variant="note" size="small" />
+### 17.1.1 <Badge text="14 May 2026" />
 
 - Fixed SignalR hub connectivity issue ([#101](https://github.com/warrenbuckley/Umbraco.Community.ContentLock/issues/101))
 - Visual fix: uui-badge danger indicator on calling state phone icon in header
 - Dependency updates (NPM packages, NuGet packages via central package management)
 
-### 17.1.0 <Badge text="26 Mar 2026" variant="note" size="small" />
+### 17.1.0 <Badge text="26 Mar 2026" />
 
 - **Audio Calling** — peer-to-peer WebRTC voice calls between backoffice editors directly from the Online Users modal
 - **TURN server support** — Cloudflare, Twilio, and Metered providers for editors on different networks
 - Configurable ring timeout, ringtone, and ringback sounds
 
-### 17.0.0 <Badge text="27 Nov 2025" variant="note" size="small" />
+### 17.0.0 <Badge text="27 Nov 2025" />
 
 Initial release targeting **Umbraco 17** (net10.0).
 
@@ -53,11 +53,11 @@ Initial release targeting **Umbraco 17** (net10.0).
 
 ## Umbraco 16
 
-### 16.0.1 <Badge text="15 Oct 2025" variant="note" size="small" />
+### 16.0.1 <Badge text="15 Oct 2025" />
 
 - Fixed a race condition where the entity context was not yet ready when the ContentLock SignalR context was consumed, causing lock/unlock actions to silently fail on first load
 
-### 16.0.0 <Badge text="31 Jul 2025" variant="note" size="small" />
+### 16.0.0 <Badge text="31 Jul 2025" />
 
 Initial release targeting **Umbraco 16** (net9.0).
 
@@ -77,7 +77,7 @@ Initial release targeting **Umbraco 16** (net9.0).
 
 ## Umbraco 15
 
-### 15.2.0 <Badge text="28 May 2025" variant="note" size="small" />
+### 15.2.0 <Badge text="28 May 2025" />
 
 - **(You)** label in the Online Users modal to distinguish your own user from others
 - Localisation updates: Turkish, Norwegian, Dutch, French, Danish additions and corrections
@@ -85,7 +85,7 @@ Initial release targeting **Umbraco 16** (net9.0).
 - Custom SignalR client logger with a configurable log level (`SignalRClientLogLevel` setting)
 - Dependency updates (Umbraco 15.4.1, NPM packages)
 
-### 15.1.0 <Badge text="6 May 2025" variant="note" size="small" />
+### 15.1.0 <Badge text="6 May 2025" />
 
 - **Online Users modal** now resolves display names and avatars via the Umbraco repository pattern (fixed: GUIDs were shown instead of names in 15.0.x)
 - User display name is no longer sent over the SignalR hub (privacy improvement); resolved server-side instead
@@ -95,14 +95,14 @@ Initial release targeting **Umbraco 16** (net9.0).
 - Upgraded to Umbraco 15.4.0 / 15.4.1
 - Security: Vite bumped to address CVE
 
-### 15.0.1 <Badge text="6 May 2025" variant="note" size="small" />
+### 15.0.1 <Badge text="6 May 2025" />
 
 - Added Welsh (`cy`) translations
 - Added Turkish (`tr`) translations
 - Bundled audio notification files locally (previously loaded from a CDN)
 - Security: Vite bump
 
-### 15.0.0 <Badge text="6 May 2025" variant="note" size="small" />
+### 15.0.0 <Badge text="6 May 2025" />
 
 Initial release targeting **Umbraco 15** (net9.0), re-versioned to align with Umbraco's package versioning convention.
 

@@ -1,0 +1,89 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/docs';
+import { repo } from '../nav';
+import dashboard from '../assets/screenshots/dashboard-overview.webp';
+
+const features = [
+	{ title: 'Content locking', href: 'features/content-locking', text: 'Lock a content node while you edit it. Everyone else gets a read-only view, and Save, Publish and Unpublish are hidden for them.' },
+	{ title: 'Live for everyone', href: 'reference/signalr-events', text: 'Locks are pushed to every open backoffice through SignalR, so nobody has to refresh to see who is editing what.' },
+	{ title: 'Online users', href: 'features/online-users', text: 'See who else is in the backoffice from the header, with an optional sound when editors sign in or out.' },
+	{ title: 'Audio calling', href: 'features/audio-calling', text: 'Call another editor straight from the backoffice. Peer-to-peer WebRTC audio, with TURN providers for tricky networks.' },
+	{ title: 'Dashboard', href: 'features/dashboard', text: 'Every locked node in one table, with bulk unlock for the people who are allowed to.' },
+	{ title: 'Unlocker permission', href: 'permissions', text: 'A granular ContentLock.Unlocker permission decides who may unlock content that someone else locked.' },
+];
+---
+
+<Base title="Content Lock" description="Content Lock stops Umbraco editors overwriting each other's work. Lock a node while you edit it and everyone else sees it read-only, live, through SignalR." overlay>
+	<section class="hmd-hero hmd-backdrop-host cl-hero" aria-labelledby="hero-h">
+		<div class="hmd-backdrop hmd-backdrop--sprinkles hmd-backdrop--drift" aria-hidden="true"></div>
+		<div class="hmd-container hmd-hero__body">
+			<p class="hmd-eyebrow">Umbraco 17 package</p>
+			<h1 class="cl-display" id="hero-h">Content <span class="box">Lock</span></h1>
+			<p class="hmd-hero__lead">
+				Content Lock stops Umbraco editors overwriting each other's work. Lock a node while you edit it and <strong>everyone else sees it read-only</strong>, live, the moment you do.
+			</p>
+			<div class="hmd-hero__actions">
+				<a class="hmd-btn hmd-btn--primary" href={url('getting-started/installation')}>Get started</a>
+				<a class="hmd-btn hmd-btn--secondary" href={repo}>View on GitHub <span aria-hidden="true">↗</span></a>
+			</div>
+			<figure class="hmd-codeblock cl-hero__install">
+				<figcaption class="hmd-codeblock__bar">
+					<span class="hmd-codeblock__lang">Bash</span>
+					<hmd-copy><button type="button" class="hmd-copybtn" aria-label="Copy the install command">Copy</button></hmd-copy>
+				</figcaption>
+				<pre tabindex="0" aria-label="Install command"><code><span class="line">dotnet add package Umbraco.Community.ContentLock</span></code></pre>
+			</figure>
+		</div>
+	</section>
+
+	<section class="hmd-section" aria-labelledby="features-h">
+		<div class="hmd-container">
+			<div class="hmd-section__head">
+				<div>
+					<p class="hmd-eyebrow">Features</p>
+					<h2 class="hmd-heading" id="features-h">What it <span class="box">does</span></h2>
+				</div>
+			</div>
+			<ul class="hmd-grid cl-cards">
+				{
+					features.map((f) => (
+						<li class="hmd-card">
+							<h3><a href={url(f.href)}>{f.title}</a></h3>
+							<p>{f.text}</p>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+	</section>
+
+	<section class="hmd-section hmd-section--panel" aria-labelledby="shot-h">
+		<div class="hmd-container cl-split">
+			<div>
+				<p class="hmd-eyebrow">Dashboard</p>
+				<h2 class="hmd-heading" id="shot-h">Every lock, in <span class="box">one</span> place</h2>
+				<p class="cl-lead">The Content Lock dashboard lists every locked node, who locked it and when. People with the Unlocker permission can free several at once.</p>
+				<div class="hmd-links"><a class="hmd-link" href={url('features/dashboard')}>Read about the dashboard →</a></div>
+			</div>
+			<figure class="hmd-figure">
+				<Image src={dashboard} alt="The Content Lock dashboard in the Umbraco backoffice, listing locked content nodes with a bulk unlock button" widths={[600, 900, 1200]} sizes="(min-width: 1000px) 600px, 100vw" />
+			</figure>
+		</div>
+	</section>
+
+	<section class="hmd-section" aria-labelledby="hire-h">
+		<div class="hmd-container cl-hire">
+			<p class="hmd-eyebrow">Made by</p>
+			<h2 class="hmd-heading" id="hire-h">Built by <span class="box">Warren</span></h2>
+			<p class="cl-lead">
+				Content Lock is free and open source, written by Warren Buckley of Hack Make Do, a nine-time Umbraco MVP. Need help adding it to your site, or something like it built for you?
+			</p>
+			<div class="hmd-hero__actions">
+				<a class="hmd-btn hmd-btn--secondary" href="https://hackmakedo.com/umbraco-freelancer/">Hire Warren <span aria-hidden="true">↗</span></a>
+				<a class="hmd-link" href="https://github.com/sponsors/warrenbuckley">Sponsor on GitHub ↗</a>
+			</div>
+		</div>
+	</section>
+</Base>

@@ -54,7 +54,7 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
 | Option | Type | Default | Reactive | Description |
 |---|---|---|---|---|
 | `SignalRClientLogLevel` | `string` | `"Info"` | ❌ No | Log level for the SignalR JavaScript client. Valid values: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, `None`. Requires a page reload to take effect. |
-| `UnlockOnPublish` | `bool` | `false` | ✅ Yes | Remove a lock when the locked content is published by the editor holding the lock. Locks held by other editors are kept. See [Unlock on publish](/Umbraco.Community.ContentLock/features/content-locking/#unlock-on-publish). |
+| `UnlockOnPublish` | `bool` | `false` | ✅ Yes | Remove a lock when the locked content is published by the editor holding the lock. Locks held by other editors are kept. See [Unlock on publish](/features/content-locking/#unlock-on-publish). |
 
 ---
 
@@ -63,7 +63,7 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
 | Option | Type | Default | Reactive | Description |
 |---|---|---|---|---|
 | `LockLimit.MaxLocksPerUser` | `int` | `0` | ✅ Yes | The most pages one user can have locked at the same time. `0` means no limit. |
-| `LockLimit.WhenLimitReached` | `string` | `"Reject"` | ✅ Yes | What happens when a user at the limit locks another page: `Reject` refuses the new lock, `ReleaseOldest` releases their oldest lock. See [Lock limit](/Umbraco.Community.ContentLock/features/content-locking/#lock-limit). |
+| `LockLimit.WhenLimitReached` | `string` | `"Reject"` | ✅ Yes | What happens when a user at the limit locks another page: `Reject` refuses the new lock, `ReleaseOldest` releases their oldest lock. See [Lock limit](/features/content-locking/#lock-limit). |
 
 ---
 
@@ -137,5 +137,5 @@ ContentLock__WebRTC__TurnServer__Cloudflare__ApiToken=your-api-token
 
 ## Related
 
-- [Online Users Configuration](/Umbraco.Community.ContentLock/configuration/online-users/) — sounds deep-dive
-- [WebRTC Configuration](/Umbraco.Community.ContentLock/configuration/audio-calling/) — TURN server setup guide
+- [Online Users Configuration](/configuration/online-users/) — sounds deep-dive
+- [WebRTC Configuration](/configuration/audio-calling/) — TURN server setup guide

@@ -1,0 +1,18 @@
+---
+import { getCollection, render } from 'astro:content';
+import Docs from '../layouts/Docs.astro';
+import { slugOf } from '../lib/docs';
+
+export async function getStaticPaths() {
+	const docs = await getCollection('docs');
+	return docs.map((doc) => ({ params: { slug: slugOf(doc) || undefined }, props: { doc } }));
+}
+
+const { doc } = Astro.props;
+const { Content, headings } = await render(doc);
+const file = doc.filePath?.replace(/^.*src\/content\/docs\//, '') ?? '';
+---
+
+<Docs title={doc.data.title} description={doc.data.description} slug={slugOf(doc)} file={file} headings={headings} editUrl={doc.data.editUrl}>
+	<Content />
+</Docs>

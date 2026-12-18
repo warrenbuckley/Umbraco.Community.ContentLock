@@ -12,7 +12,7 @@ ContentLock publishes standard Umbraco `INotification` events so you can react t
 | Notification | Published From | Payload |
 |---|---|---|
 | `ContentLockedNotification` | `ContentLockService.TryLockContentAsync()` or `LockContentAsync()`, after a lock is created | `LockItem: ContentLockOverviewItem` |
-| `ContentUnlockedNotification` | `ContentLockService.UnlockContentAsync()` after a lock is removed, and `TryLockContentAsync()` for each lock it releases to stay within the [lock limit](/Umbraco.Community.ContentLock/features/content-locking/#lock-limit) | `ContentKey: Guid`, `UnlockedByUserKey: Guid`, `UnlockedByUserName: string` |
+| `ContentUnlockedNotification` | `ContentLockService.UnlockContentAsync()` after a lock is removed, and `TryLockContentAsync()` for each lock it releases to stay within the [lock limit](/features/content-locking/#lock-limit) | `ContentKey: Guid`, `UnlockedByUserKey: Guid`, `UnlockedByUserName: string` |
 
 :::tip[Locking and unlocking from your own code]
 To lock or unlock pages on behalf of a user, use the `Try…` methods on `IContentLockService`. They apply the same rules as the backoffice, and each returns a result whose `Outcome` says what happened:
@@ -32,7 +32,7 @@ The `Try…` methods save their changes together, then publish the notifications
 
 ## Call Notifications
 
-These mirror the WebRTC call lifecycle already broadcast over SignalR (see [SignalR Events](/Umbraco.Community.ContentLock/reference/signalr-events/)).
+These mirror the WebRTC call lifecycle already broadcast over SignalR (see [SignalR Events](/reference/signalr-events/)).
 
 | Notification | Published From | Payload |
 |---|---|---|
