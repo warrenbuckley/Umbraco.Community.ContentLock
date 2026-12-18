@@ -160,6 +160,22 @@ public class ContentLockApiControllerTests
     }
 
     [Fact]
+    public async Task LockContentAsync_WithoutLockPermission_ReturnsLockDeniedProblemAndDoesNotBroadcast()
+    {
+        var userKey = Guid.NewGuid();
+        var contentKey = Guid.NewGuid();
+        var (controller, service, hubAll, _) = CreateController(CreateUser(userKey));
+        service.TryLockContentAsync(contentKey, userKey).Returns(LockContentResult.NotAllowed());
+
+        var result = await controller.LockContentAsync(contentKey);
+
+        var problem = ProblemFrom(result);
+        problem.Type.Should().Be(Constants.ProblemTypes.LockDenied);
+        problem.Detail.Should().Contain("Lock permission");
+        await hubAll.DidNotReceive().AddLockToClients(Arg.Any<ContentLockOverviewItem>());
+    }
+
+    [Fact]
     public async Task LockContentAsync_UsesTheRuleCheckingServiceMethod()
     {
         // Regression guard: the endpoint must go through TryLockContentAsync, never the unchecked LockContentAsync

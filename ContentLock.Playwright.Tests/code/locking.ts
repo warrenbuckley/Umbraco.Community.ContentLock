@@ -53,6 +53,11 @@ export async function contentLockApi(page: Page, method: 'GET' | 'POST', path: s
     return page.request.fetch(`/umbraco/contentlock/api/v1/${path}`, { method, data, headers: asLoggedInUser });
 }
 
+/** Calls Umbraco's Management API (…/management/api/v1/{path}) as the user logged in on `page`. */
+export async function managementApi(page: Page, method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<APIResponse> {
+    return page.request.fetch(`/umbraco/management/api/v1/${path}`, { method, data, headers: asLoggedInUser });
+}
+
 /** Finds a document's key by name, searching the root and one level of children in the content tree. */
 export async function documentKey(page: Page, name: string): Promise<string> {
     const tree = async (path: string) => {

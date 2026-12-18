@@ -172,6 +172,13 @@ namespace ContentLock.Services
 
         public async Task<LockContentResult> TryLockContentAsync(Guid contentKey, Guid userKey)
         {
+            // Only users with the Lock permission can take a lock
+            var user = await _userService.GetAsync(userKey);
+            if (user?.HasContentLockPermission() is not true)
+            {
+                return LockContentResult.NotAllowed();
+            }
+
             var releasedLocks = new List<ContentLockOverviewItem>();
             ContentLockOverviewItem lockItem;
 
@@ -226,7 +233,9 @@ namespace ContentLock.Services
                 return UnlockContentResult.NotLocked();
             }
 
-            // Only the user holding the lock, or a user with the Unlocker permission, can unlock it
+            // Only the user holding the lock, or a user with the Unlocker permission, can unlock it.
+            // Releasing your own lock deliberately needs no permission, not even Lock: if an admin removes the
+            // Lock permission while a user holds locks, they can still release them, so pages aren't left stuck.
             if (existingLock.LockedByKey != userKey && await HasUnlockerPermissionAsync(userKey) is false)
             {
                 return UnlockContentResult.NotAllowed(existingLock);

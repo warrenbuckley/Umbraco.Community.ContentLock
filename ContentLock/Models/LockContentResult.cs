@@ -18,6 +18,9 @@ namespace ContentLock.Models
         /// nothing was changed.
         /// </summary>
         LockLimitReached,
+
+        /// <summary>The user doesn't have the Lock permission; nothing was changed.</summary>
+        NotAllowed,
     }
 
     /// <summary>
@@ -49,6 +52,8 @@ namespace ContentLock.Models
 
         public static LockContentResult AlreadyLockedByAnotherUser(ContentLockStatus existingLock) =>
             new(LockContentOutcome.AlreadyLockedByAnotherUser) { ExistingLock = existingLock };
+
+        public static LockContentResult NotAllowed() => new(LockContentOutcome.NotAllowed);
 
         public static LockContentResult LockLimitReached(int maxLocksPerUser) =>
             new(LockContentOutcome.LockLimitReached) { MaxLocksPerUser = maxLocksPerUser };

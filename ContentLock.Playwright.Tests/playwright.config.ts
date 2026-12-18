@@ -41,6 +41,7 @@ export default defineConfig({
     // https://playwright.dev/docs/auth#basic-shared-account-in-all-tests
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     { name: 'setup-restricted', testMatch: /auth\.restricted-user\.setup\.ts/, dependencies: ['setup'] },
+    { name: 'setup-teamlead', testMatch: /auth\.teamlead\.setup\.ts/, dependencies: ['setup'] },
 
     // On CI run only Chromium to keep the pipeline fast.
     // All three browsers run locally for cross-browser coverage.
@@ -49,24 +50,24 @@ export default defineConfig({
           {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] },
-            dependencies: ['setup', 'setup-restricted'],
+            dependencies: ['setup', 'setup-restricted', 'setup-teamlead'],
           },
         ]
       : [
           {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] },
-            dependencies: ['setup', 'setup-restricted'],
+            dependencies: ['setup', 'setup-restricted', 'setup-teamlead'],
           },
           {
             name: 'firefox',
             use: { ...devices['Desktop Firefox'] },
-            dependencies: ['setup', 'setup-restricted'],
+            dependencies: ['setup', 'setup-restricted', 'setup-teamlead'],
           },
           {
             name: 'webkit',
             use: { ...devices['Desktop Safari'] },
-            dependencies: ['setup', 'setup-restricted'],
+            dependencies: ['setup', 'setup-restricted', 'setup-teamlead'],
           },
         ]),
   ],

@@ -10,6 +10,7 @@ namespace ContentLock.Interfaces
         /// </summary>
         /// <remarks>
         /// <list type="bullet">
+        /// <item>Refuses when the user doesn't have the Lock permission (<see cref="Constants.LockPermission"/>).</item>
         /// <item>Refuses when another user already holds the lock.</item>
         /// <item>Applies <c>ContentLock:LockLimit</c>: refuses at the limit (<c>Reject</c>), or releases the user's
         /// oldest locks first (<c>ReleaseOldest</c>).</item>
@@ -35,7 +36,8 @@ namespace ContentLock.Interfaces
         /// <remarks>
         /// <list type="bullet">
         /// <item>Does nothing (no audit entry or notification) when the page isn't locked.</item>
-        /// <item>Only the user holding the lock, or a user with the Unlocker permission, can unlock it.</item>
+        /// <item>Only the user holding the lock, or a user with the Unlocker permission, can unlock it.
+        /// Releasing your own lock never needs the Lock permission.</item>
         /// </list>
         /// </remarks>
         /// <param name="contentKey">The content node key to unlock</param>
