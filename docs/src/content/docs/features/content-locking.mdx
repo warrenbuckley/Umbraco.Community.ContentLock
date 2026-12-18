@@ -21,7 +21,7 @@ Open the content node → click the **⋮** (more actions) button in the top-rig
 The lock is applied immediately and broadcast to all connected editors via SignalR.
 
 :::note
-The **Lock** action is only shown when the node is not already locked. The **Unlock** action appears in its place if the node is locked by you, or if the node is locked by someone else and you have the [Unlocker permission](/permissions/).
+The **Lock** action is only shown when the node is not already locked and you have the [Lock permission](/permissions/). The **Unlock** action appears in its place when the node is locked by you. To unlock a node locked by someone else, use the [dashboard](/features/dashboard/); this needs the [Unlocker permission](/permissions/).
 :::
 
 ---
@@ -60,10 +60,10 @@ This prevents any accidental saves or publishes while another editor is working.
 ## Unlocking a Node
 
 **If you hold the lock:**
-Right-click the node in the tree → **Unlock**, or use the workspace **⋮** actions menu → **Unlock**.
+Right-click the node in the tree → **Unlock**, or use the workspace **⋮** actions menu → **Unlock**. You can always unlock your own lock, even if your user group no longer has the Lock permission.
 
 **If you have the Unlocker permission:**
-You can unlock any node, regardless of who locked it. See [Permissions](/permissions/) for details.
+You can unlock any node from the [dashboard](/features/dashboard/), regardless of who locked it. See [Permissions](/permissions/) for details.
 
 The unlock is broadcast to all connected editors instantly — the node becomes editable for everyone again.
 

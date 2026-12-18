@@ -42,7 +42,12 @@ Editors can start a peer-to-peer WebRTC audio call directly from the online user
 
 ### Permissions
 
-The `ContentLock.Unlocker` granular permission allows designated users (e.g., team leads) to unlock nodes that are locked by another editor. The permission is automatically granted to the Administrators user group on first install.
+Two user group permissions control who can do what:
+
+- **Lock** (`ContentLock.Lock`) lets users lock pages. Every existing user group gets it when ContentLock is installed or upgraded; remove it from groups that shouldn't lock pages.
+- **Unlocker** (`ContentLock.Unlocker`) lets designated users (for example team leads) unlock pages locked by another editor. The Administrators group gets it on first install.
+
+Anyone can always unlock their own lock. See [Permissions](/permissions/) for the full rules.
 
 ### Audit Trail
 

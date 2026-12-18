@@ -27,6 +27,7 @@ On the first startup after installing the package, Umbraco automatically runs th
 
 1. **Creates the `ContentLocks` database table** — stores active locks (content key, user key, timestamps).
 2. **Adds the `ContentLock.Unlocker` permission** to the built-in **Administrators** user group.
+3. **Adds the `ContentLock.Lock` permission** to every user group that exists at that moment, so everyone who could lock pages before still can. This step also runs when you upgrade from an earlier version. User groups you create later don't get it automatically; see [Permissions](/permissions/).
 
 No manual database changes or configuration is required.
 

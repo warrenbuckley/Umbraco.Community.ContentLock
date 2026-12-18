@@ -30,7 +30,7 @@ A dedicated dashboard in the Content section lists all currently locked nodes. A
 Every lock and unlock action is written to the Umbraco audit log for full traceability.
 
 ### Permission System
-A `ContentLock.Unlocker` granular permission lets you designate specific users or groups who can override locks. The Administrators group is granted this permission automatically on installation.
+Two user group permissions: **Lock** (`ContentLock.Lock`) decides who can lock pages, and **Unlocker** (`ContentLock.Unlocker`) lets specific groups override other people's locks. On installation or upgrade, every existing user group gets Lock and the Administrators group gets Unlocker. Anyone can always unlock their own lock.
 
 ### Online Users
 A header app in the top-right corner shows how many other editors are currently logged into the backoffice. Clicking it opens a modal listing everyone who is online, with optional audio notifications when users join or leave.

@@ -25,6 +25,7 @@ namespace ContentLock.Tests.Services;
 /// (<c>autoComplete: false</c>, used by the Try* methods) are separate fakes, so tests can check that only the
 /// outer scope is completed, and only on success.</item>
 /// <item>Every content key is a page named after its key, unless it's in <see cref="MissingPages"/>.</item>
+/// <item>Every user has the Lock permission, unless they're in <see cref="CannotLock"/>.</item>
 /// <item>Users in <see cref="Unlockers"/> have the Unlocker permission; users in <see cref="MissingUsers"/> don't exist.</item>
 /// </list>
 /// </summary>
@@ -39,6 +40,7 @@ internal sealed class ContentLockServiceFixture
     public required List<ContentLocks> Rows { get; init; }
     public required HashSet<Guid> MissingPages { get; init; }
     public required HashSet<Guid> Unlockers { get; init; }
+    public required HashSet<Guid> CannotLock { get; init; }
     public required HashSet<Guid> MissingUsers { get; init; }
 
     public void HasLock(Guid contentKey, Guid userKey, int minutesAgo = 1) => Rows.Add(new ContentLocks
@@ -54,6 +56,7 @@ internal sealed class ContentLockServiceFixture
         var rows = new List<ContentLocks>();
         var missingPages = new HashSet<Guid>();
         var unlockers = new HashSet<Guid>();
+        var cannotLock = new HashSet<Guid>();
         var missingUsers = new HashSet<Guid>();
 
         var database = Substitute.For<IUmbracoDatabase>();
@@ -94,9 +97,10 @@ internal sealed class ContentLockServiceFixture
             user.Key.Returns(key);
             user.Name.Returns($"User {key}");
             var group = Substitute.For<IReadOnlyUserGroup>();
-            group.Permissions.Returns(unlockers.Contains(key)
-                ? new HashSet<string> { Constants.Permission }
-                : new HashSet<string>());
+            var permissions = new HashSet<string>();
+            if (cannotLock.Contains(key) is false) permissions.Add(Constants.LockPermission);
+            if (unlockers.Contains(key)) permissions.Add(Constants.Permission);
+            group.Permissions.Returns(permissions);
             user.Groups.Returns([group]);
             return user;
         });
@@ -133,6 +137,7 @@ internal sealed class ContentLockServiceFixture
             Rows = rows,
             MissingPages = missingPages,
             Unlockers = unlockers,
+            CannotLock = cannotLock,
             MissingUsers = missingUsers,
         };
     }

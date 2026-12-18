@@ -1,5 +1,6 @@
 ﻿using ContentLock.E2E.Migrations.v1;
 using ContentLock.E2E.Migrations.v2;
+using ContentLock.E2E.Migrations.v3;
 using ContentLock.Migrations.v1;
 using Umbraco.Cms.Core.Packaging;
 
@@ -15,7 +16,8 @@ namespace ContentLock.E2E.Migrations
         {
             From(InitialState)
                 .To<AddTestUsers>("ContentLock.E2E.AddTestUsers")
-                .To<AddRestrictedTestUser>("ContentLock.E2E.AddRestrictedTestUser");
+                .To<AddRestrictedTestUser>("ContentLock.E2E.AddRestrictedTestUser")
+                .To<AddTeamLeadTestUser>("ContentLock.E2E.AddTeamLeadTestUser");
         }
     }
 }
