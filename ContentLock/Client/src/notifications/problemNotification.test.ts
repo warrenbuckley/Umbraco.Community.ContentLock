@@ -31,6 +31,12 @@ describe('problemNotification()', () => {
         expect(result.message).to.contain('You can lock up to 3 pages');
     });
 
+    it('explains that locking needs the Lock permission', () => {
+        const result = problemNotification(problem({ type: 'ContentLock.LockDenied' }), localize);
+        expect(result.headline).to.equal("Can't lock page");
+        expect(result.message).to.contain('Lock permission');
+    });
+
     it('names who holds the lock when the page is already locked', () => {
         const result = problemNotification(problem({ type: 'ContentLock.AlreadyLocked', lockedBy: 'Bob' }), localize);
         expect(result.headline).to.equal('Page already locked');

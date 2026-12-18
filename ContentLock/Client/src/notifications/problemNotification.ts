@@ -21,6 +21,8 @@ export function problemNotification(problem: ProblemDetailResponse, localize: Lo
     switch (problem.type) {
         case 'ContentLock.LockLimitReached':
             return text('lockLimitReached', problem.maxLocksPerUser);
+        case 'ContentLock.LockDenied':
+            return text('lockDenied');
         case 'ContentLock.AlreadyLocked':
             return text('alreadyLocked', problem.lockedBy);
         case 'ContentLock.UnlockDenied':
