@@ -34,6 +34,17 @@ jobs:
         path: ContentLock.Tests/TestResults/test-results.trx
         retention-days: 30
 
+    # Boots the test site in-process on a fresh SQLite database, so these test real Umbraco scopes, caches and migrations
+    - name: Run integration tests
+      run: dotnet test ContentLock.Tests.Integration/ContentLock.Tests.Integration.csproj --no-build --logger "trx;LogFileName=integration-test-results.trx" --verbosity normal
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() }}
+      with:
+        name: integration-test-results
+        path: ContentLock.Tests.Integration/TestResults/integration-test-results.trx
+        retention-days: 30
+
   client-tests:
     name: Client Unit Tests
     runs-on: ubuntu-latest
