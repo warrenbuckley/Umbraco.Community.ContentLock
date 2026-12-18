@@ -51,12 +51,14 @@ async function setTeamLeadPermissions(page: Page, permissions: string[]) {
     }
 
     const users = (await (await ok(await managementApi(page, 'GET', `filter/user?skip=0&take=10&filter=${teamLead.email}`), 'finding the team lead')).json()).items;
-    if (users.length === 0) {
-        const userId = idFrom(await ok(await managementApi(page, 'POST', 'user', {
+    const userId: string = users.length > 0
+        ? users[0].id
+        : idFrom(await ok(await managementApi(page, 'POST', 'user', {
             email: teamLead.email, userName: teamLead.email, name: teamLead.name, kind: 'Default', userGroupIds: [{ id: groupId }],
         }), 'creating the team lead'));
-        await ok(await managementApi(page, 'POST', `user/${userId}/change-password`, { newPassword: teamLead.password }), "setting the team lead's password");
-    }
+
+    // Set every time, not only on creation: if an earlier run stopped after creating the user, the password was never set
+    await ok(await managementApi(page, 'POST', `user/${userId}/change-password`, { newPassword: teamLead.password }), "setting the team lead's password");
 }
 
 /** Logs in as the team lead in a second browser context. */
@@ -93,6 +95,8 @@ test.afterEach(async ({ umbracoApi }) => {
 });
 
 test.describe('Lock permission (#48)', () => {
+    // Each test sets up the Team Leads group and signs in a second user; the first Management API calls on a cold CI server are slow
+    test.describe.configure({ timeout: 90_000 });
 
     test('a user with the Lock permission sees the Lock action', async ({ page, umbracoUi }) => {
         // Warren is an Administrator; the migration gave every existing group the Lock permission
