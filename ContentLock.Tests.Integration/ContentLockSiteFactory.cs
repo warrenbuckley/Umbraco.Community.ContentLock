@@ -46,6 +46,11 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
         var deadline = DateTime.UtcNow.AddMinutes(3);
         while (runtime.Level != RuntimeLevel.Run || keyValues.GetValue(stateKey) != plan.FinalState)
         {
+            if (runtime.Level == RuntimeLevel.BootFailed)
+            {
+                throw new InvalidOperationException("The site failed to boot (see the log above).", runtime.BootFailedException);
+            }
+
             if (DateTime.UtcNow > deadline)
             {
                 throw new TimeoutException(
