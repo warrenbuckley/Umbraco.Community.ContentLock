@@ -186,6 +186,11 @@ namespace ContentLock.Services
             // The existing read/write methods create nested scopes, which join this one.
             using (var scope = _scopeProvider.CreateScope())
             {
+                // Take the write lock before the first read, so that check and write happen together, one request at a
+                // time. On SQLite a transaction that reads first and then writes fails with SQLITE_BUSY_SNAPSHOT if
+                // another connection commits in between, after waiting out the busy timeout (#183).
+                scope.WriteLock(Constants.DistributedLockId);
+
                 var existingLock = await GetLockInfoAsync(contentKey, userKey);
                 if (existingLock.IsLocked && existingLock.LockedByKey != userKey)
                 {
@@ -257,6 +262,9 @@ namespace ContentLock.Services
             // One outer scope: either every unlock is saved, or none are
             using (var scope = _scopeProvider.CreateScope())
             {
+                // Before the first read, as in TryLockContentAsync (#183)
+                scope.WriteLock(Constants.DistributedLockId);
+
                 foreach (var contentKey in contentKeys.Distinct())
                 {
                     var existingLock = await GetLockInfoAsync(contentKey, userKey);
