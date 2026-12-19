@@ -15,6 +15,14 @@ namespace ContentLock
         public const string LockPermission = "ContentLock.Lock";
 
         /// <summary>
+        /// The id of ContentLock's row in Umbraco's <c>umbracoLock</c> table (added by the migration step
+        /// <c>AddContentLockDistributedLock</c>). Locking and bulk unlocking take this write lock before they read,
+        /// so their check and their write happen together, one request at a time (#183).
+        /// Umbraco's own locks are negative, so a positive id stays clear of them.
+        /// </summary>
+        public const int DistributedLockId = 183_001;
+
+        /// <summary>
         /// Values of <c>ProblemDetails.Type</c> returned by the ContentLock API, so the backoffice
         /// can show a localized message for a known error.
         /// </summary>
