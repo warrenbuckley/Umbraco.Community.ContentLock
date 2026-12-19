@@ -28,7 +28,7 @@ On the first startup after installing the package, Umbraco automatically runs th
 1. **Creates the `ContentLocks` database table** — stores active locks (content key, user key, timestamps).
 2. **Adds the `ContentLock.Unlocker` permission** to the built-in **Administrators** user group.
 3. **Adds the `ContentLock.Lock` permission** to every user group that exists at that moment, so everyone who could lock pages before still can. This step also runs when you upgrade from an earlier version. User groups you create later don't get it automatically; see [Permissions](/permissions/).
-4. **Adds a ContentLock row to Umbraco's `umbracoLock` table** (id `1923868607`). Locking and bulk unlocking take this lock, so editors locking pages at the same moment queue up instead of clashing. This step also runs when you upgrade from an earlier version.
+4. **Adds a ContentLock row to Umbraco's `umbracoLock` table** (id `1923868607`). Locking and unlocking take this lock, so editors locking and unlocking pages at the same moment take turns instead of clashing. This step also runs when you upgrade from an earlier version.
 
 No manual database changes or configuration is required.
 
@@ -41,7 +41,7 @@ If you've set it to `false`, run ContentLock's migration yourself after installi
 Until you do:
 
 - On a new install, the `ContentLocks` table doesn't exist yet, so nothing can be locked.
-- After upgrading to 17.3.0 or 18.1.0, **locking a page and bulk unlocking fail with an error**, because the lock row they need isn't there yet. Pages that are already locked stay locked, and editors can still release their own locks.
+- After upgrading to 17.3.0 or 18.1.0, **locking and unlocking pages fail with an error**, because the lock row they need isn't there yet. Pages that are already locked stay locked until the migration has run.
 
 ---
 
