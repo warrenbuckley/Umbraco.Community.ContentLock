@@ -1,5 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
     <PropertyGroup>
+        <!-- This package builds against our minimum Umbraco version on purpose, so a full audit reports that
+             old version's own dependencies, which a real site doesn't run (it gets its own Umbraco's).
+             Audit only what we reference directly: Umbraco itself. -->
+        <NuGetAuditMode>direct</NuGetAuditMode>
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
