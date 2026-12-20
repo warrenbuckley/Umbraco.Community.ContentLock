@@ -3,6 +3,9 @@
   <!-- Integration tests: boot the ContentLock.Website test site in-process on a fresh SQLite file,
        so tests exercise real Umbraco scopes and a real database (the unit tests in ContentLock.Tests mock them). -->
   <PropertyGroup>
+    <!-- Test project, not deployed: audit only direct references. The site it runs (ContentLock.Website)
+             keeps the full audit. -->
+    <NuGetAuditMode>direct</NuGetAuditMode>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
