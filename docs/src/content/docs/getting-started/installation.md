@@ -9,7 +9,6 @@ ContentLock is distributed as a NuGet package and requires **Umbraco CMS**.
 
 | Package | Umbraco | .NET | Branch | Status |
 | --- | --- | --- | --- | --- |
-| 19.x | 19 | net11.0 | `v19/dev` | In development, not released yet |
 | 18.x | 18 | net10.0 | `v18/dev` | Supported until Umbraco 18 end of life (25 June 2027) |
 | 17.x | 17 (LTS) | net10.0 | `v17/dev` | Supported (LTS) until Umbraco 17 end of life (27 November 2028) |
 | 16.x | 16 | net9.0 | `v16/dev` | Not maintained (Umbraco 16 reached end of life on 12 June 2026) |
