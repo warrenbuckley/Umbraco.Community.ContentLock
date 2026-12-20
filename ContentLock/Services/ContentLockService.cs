@@ -186,6 +186,11 @@ namespace ContentLock.Services
             // The existing read/write methods create nested scopes, which join this one.
             using (var scope = _scopeProvider.CreateScope())
             {
+                // Take the write lock before the first read, so that check and write happen together, one request at a
+                // time. On SQLite a transaction that reads first and then writes fails with SQLITE_BUSY_SNAPSHOT if
+                // another connection commits in between, after waiting out the busy timeout (#183).
+                scope.WriteLock(Constants.DistributedLockId);
+
                 var existingLock = await GetLockInfoAsync(contentKey, userKey);
                 if (existingLock.IsLocked && existingLock.LockedByKey != userKey)
                 {
@@ -227,21 +232,33 @@ namespace ContentLock.Services
 
         public async Task<UnlockContentResult> TryUnlockContentAsync(Guid contentKey, Guid userKey)
         {
-            var existingLock = await GetLockInfoAsync(contentKey, userKey);
-            if (existingLock.IsLocked is false)
+            ContentLockStatus existingLock;
+            using (var scope = _scopeProvider.CreateScope())
             {
-                return UnlockContentResult.NotLocked();
+                // Before the first read, as in TryLockContentAsync. Otherwise the lock can change hands between the
+                // check and the delete, and the delete (by page) would remove the new holder's lock.
+                scope.WriteLock(Constants.DistributedLockId);
+
+                existingLock = await GetLockInfoAsync(contentKey, userKey);
+                if (existingLock.IsLocked is false)
+                {
+                    return UnlockContentResult.NotLocked();
+                }
+
+                // Only the user holding the lock, or a user with the Unlocker permission, can unlock it.
+                // Releasing your own lock deliberately needs no permission, not even Lock: if an admin removes the
+                // Lock permission while a user holds locks, they can still release them, so pages aren't left stuck.
+                if (existingLock.LockedByKey != userKey && await HasUnlockerPermissionAsync(userKey) is false)
+                {
+                    return UnlockContentResult.NotAllowed(existingLock);
+                }
+
+                await UnlockContentCoreAsync(contentKey, userKey);
+                scope.Complete();
             }
 
-            // Only the user holding the lock, or a user with the Unlocker permission, can unlock it.
-            // Releasing your own lock deliberately needs no permission, not even Lock: if an admin removes the
-            // Lock permission while a user holds locks, they can still release them, so pages aren't left stuck.
-            if (existingLock.LockedByKey != userKey && await HasUnlockerPermissionAsync(userKey) is false)
-            {
-                return UnlockContentResult.NotAllowed(existingLock);
-            }
-
-            await UnlockContentAsync(contentKey, userKey);
+            // Only tell other code about the change once it is saved
+            await PublishContentUnlockedAsync(contentKey, userKey);
             return UnlockContentResult.Unlocked(existingLock);
         }
 
@@ -257,6 +274,9 @@ namespace ContentLock.Services
             // One outer scope: either every unlock is saved, or none are
             using (var scope = _scopeProvider.CreateScope())
             {
+                // Before the first read, as in TryLockContentAsync (#183)
+                scope.WriteLock(Constants.DistributedLockId);
+
                 foreach (var contentKey in contentKeys.Distinct())
                 {
                     var existingLock = await GetLockInfoAsync(contentKey, userKey);

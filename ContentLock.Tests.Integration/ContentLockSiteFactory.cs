@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using ContentLock.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,19 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(_dataDirectory, "Umbraco.sqlite.db")};Foreign Keys=True;Pooling=True;Default Timeout=2",
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
         }));
+
+        // Lets a test hold one request at its user lookup (UserLookupPause); does nothing unless a test arms it
+        builder.ConfigureTestServices(services =>
+        {
+            var registered = services.Last(d => d.ServiceType == typeof(IUserService));
+            services.Remove(registered);
+            services.Add(new ServiceDescriptor(
+                typeof(IUserService),
+                provider => PausableUserServiceProxy.Wrap((IUserService)(registered.ImplementationInstance
+                    ?? registered.ImplementationFactory?.Invoke(provider)
+                    ?? ActivatorUtilities.CreateInstance(provider, registered.ImplementationType!))),
+                registered.Lifetime));
+        });
     }
 
     /// <summary>
@@ -46,6 +60,11 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
         var deadline = DateTime.UtcNow.AddMinutes(3);
         while (runtime.Level != RuntimeLevel.Run || keyValues.GetValue(stateKey) != plan.FinalState)
         {
+            if (runtime.Level == RuntimeLevel.BootFailed)
+            {
+                throw new InvalidOperationException("The site failed to boot (see the log above).", runtime.BootFailedException);
+            }
+
             if (DateTime.UtcNow > deadline)
             {
                 throw new TimeoutException(

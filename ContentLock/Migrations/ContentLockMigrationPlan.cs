@@ -1,5 +1,6 @@
 ﻿using ContentLock.Migrations.v1;
 using ContentLock.Migrations.v2;
+using ContentLock.Migrations.v3;
 using Umbraco.Cms.Core.Packaging;
 
 namespace ContentLock.Migrations
@@ -15,7 +16,8 @@ namespace ContentLock.Migrations
             From(InitialState)
                 .To<InitDatabaseTable>("ContentLock.InitDbTables")
                 .To<AddUserPermissionToAdmins>("ContentLock.AddUserPermissionToAdmins")
-                .To<AddLockPermissionToUserGroups>("ContentLock.AddLockPermissionToUserGroups");
+                .To<AddLockPermissionToUserGroups>("ContentLock.AddLockPermissionToUserGroups")
+                .To<AddContentLockDistributedLock>("ContentLock.AddContentLockDistributedLock");
         }
     }
 }
