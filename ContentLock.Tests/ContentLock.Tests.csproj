@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Test project, not deployed. Builds against ContentLock's minimum Umbraco version: audit only direct
+             references. The test site (ContentLock.Website) keeps the full audit. -->
+    <NuGetAuditMode>direct</NuGetAuditMode>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
