@@ -35,21 +35,6 @@
         <PackageReference Include="Umbraco.Cms.Web.Common" Version="[18.0.0,19.0.0)" />
         <PackageReference Include="Umbraco.Cms.Api.Common" Version="[18.0.0,19.0.0)" />
         <PackageReference Include="Umbraco.Cms.Api.Management" Version="[18.0.0,19.0.0)" />
-
-        <!-- Pin patched versions of transitive dependencies. Umbraco 18.0.0 (our minimum) brings in versions with known
-             vulnerabilities (NuGet audit warnings NU1902/NU1903). Each pin stays in the same major version, at the version
-             Umbraco 18.4.0 itself uses where it has one, so it's known to work with Umbraco 18. They are minimums: a site on
-             a newer Umbraco gets whichever is higher. Remove each once the minimum Umbraco version brings in a patched version.
-             - MessagePack 3.1.7 (GHSA-qhrr-8q5h-9q3h), via Umbraco.Cms.PublishedCache.HybridCache
-             - Microsoft.OpenApi 2.0.0 (GHSA-v5pm-xwqc-g5wc), via Umbraco.Cms.Api.Common
-             - System.Security.Cryptography.Xml / Pkcs 10.0.7 (GHSA-r955-8q5j-3h83, GHSA-846f-f764-76mx and others)
-               and Microsoft.Extensions.Identity.Core 10.0.7 (GHSA-fq9x-gv3c-8fxr, GHSA-47j5-f64q-w7xc): on .NET 10 a running
-               site uses the runtime's own copies of these, so keep the .NET runtime patched (10.0.16 or later) too. -->
-        <PackageReference Include="MessagePack" Version="3.1.12" />
-        <PackageReference Include="Microsoft.OpenApi" Version="2.13.0" />
-        <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
-        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
-        <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>
