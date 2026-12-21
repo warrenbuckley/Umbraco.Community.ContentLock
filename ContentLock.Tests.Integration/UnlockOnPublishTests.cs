@@ -12,10 +12,11 @@ using Xunit;
 namespace ContentLock.Tests.Integration;
 
 /// <summary>
-/// Sorting pages makes Umbraco send a ContentPublishedNotification for the published pages it moved, although nobody
-/// published them. With UnlockOnPublish on, that must not release a lock held by the page's last publisher.
+/// #198: Umbraco also sends a ContentPublishedNotification for pages nobody published: the pages moved by a sort, and the
+/// published descendants of a page that goes back online. With UnlockOnPublish on, that must not release a lock held
+/// by the page's last publisher.
 /// </summary>
-public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
+public class UnlockOnPublishTests : IClassFixture<ContentLockSiteFactory>
 {
     // IContentService still takes user ids, not keys
 #pragma warning disable CS0618 // Type or member is obsolete
@@ -25,7 +26,7 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
 
     private readonly ContentLockSiteFactory _site;
 
-    public SortingLockedPagesTests(ContentLockSiteFactory site) => _site = site;
+    public UnlockOnPublishTests(ContentLockSiteFactory site) => _site = site;
 
     [Fact]
     public async Task Sorting_keeps_the_lock_of_the_editor_who_last_published_the_page()
@@ -48,7 +49,27 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
         lockNow.LockedByKey.Should().Be(EditorKey);
     }
 
-    /// <summary>Shows that the test above has UnlockOnPublish working, so it can't pass just because the option is off.</summary>
+    [Fact]
+    public async Task Publishing_an_unpublished_parent_keeps_the_locks_on_its_published_descendants()
+    {
+        var services = await StartWithUnlockOnPublishAsync();
+        var contentService = services.GetRequiredService<IContentService>();
+        var (page, _) = await CreateTwoPublishedPagesAsync(services);
+        var someoneElse = await UserIdAsync(services, "emma@hackmakedo.com");
+        contentService.Unpublish(contentService.GetById(page.ParentId)!, "*", someoneElse).Success.Should().BeTrue();
+
+        using var scope = services.CreateScope();
+        var contentLockService = scope.ServiceProvider.GetRequiredService<IContentLockService>();
+        (await contentLockService.TryLockContentAsync(page.Key, EditorKey)).Outcome.Should().Be(LockContentOutcome.Locked);
+
+        // Someone else publishes only the parent, which puts the page back online too
+        contentService.Publish(contentService.GetById(page.ParentId)!, ["*"], someoneElse).Success.Should().BeTrue();
+
+        (await contentLockService.GetLockInfoAsync(page.Key, EditorKey)).IsLocked.Should().BeTrue(
+            "the page itself wasn't published, so its lock must not be released");
+    }
+
+    /// <summary>Shows that the tests above have UnlockOnPublish working, so they can't pass just because the option is off.</summary>
     [Fact]
     public async Task Publishing_releases_the_lock_of_the_editor_who_published_the_page()
     {
@@ -61,6 +82,42 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
         (await contentLockService.TryLockContentAsync(page.Key, EditorKey)).Outcome.Should().Be(LockContentOutcome.Locked);
 
         contentService.Publish(contentService.GetById(page.Key)!, ["*"], EditorId).Success.Should().BeTrue();
+
+        (await contentLockService.GetLockInfoAsync(page.Key, EditorKey)).IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Publishing_with_descendants_releases_the_locks_of_the_editor_who_published_them()
+    {
+        var services = await StartWithUnlockOnPublishAsync();
+        var contentService = services.GetRequiredService<IContentService>();
+        var (page, _) = await CreateTwoPublishedPagesAsync(services);
+
+        using var scope = services.CreateScope();
+        var contentLockService = scope.ServiceProvider.GetRequiredService<IContentLockService>();
+        (await contentLockService.TryLockContentAsync(page.Key, EditorKey)).Outcome.Should().Be(LockContentOutcome.Locked);
+
+        var results = contentService.PublishBranch(
+            contentService.GetById(page.ParentId)!, PublishBranchFilter.ForceRepublish, ["*"], EditorId);
+        results.Should().HaveCount(3).And.OnlyContain(result => result.Success);
+
+        (await contentLockService.GetLockInfoAsync(page.Key, EditorKey)).IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Scheduled_publishing_releases_the_lock_of_the_editor_who_last_saved_the_page()
+    {
+        var services = await StartWithUnlockOnPublishAsync();
+        var contentService = services.GetRequiredService<IContentService>();
+        var (page, _) = await CreateTwoPublishedPagesAsync(services);
+
+        using var scope = services.CreateScope();
+        var contentLockService = scope.ServiceProvider.GetRequiredService<IContentLockService>();
+        (await contentLockService.TryLockContentAsync(page.Key, EditorKey)).Outcome.Should().Be(LockContentOutcome.Locked);
+
+        var due = DateTime.UtcNow.AddHours(1);
+        contentService.PersistContentSchedule(contentService.GetById(page.Key)!, ContentScheduleCollection.CreateWithEntry(due, null));
+        contentService.PerformScheduledPublish(due.AddMinutes(1)).Should().ContainSingle().Which.Success.Should().BeTrue();
 
         (await contentLockService.GetLockInfoAsync(page.Key, EditorKey)).IsLocked.Should().BeFalse();
     }
