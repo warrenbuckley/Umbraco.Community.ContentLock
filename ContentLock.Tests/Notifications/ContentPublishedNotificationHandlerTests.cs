@@ -77,8 +77,19 @@ public class ContentPublishedNotificationHandlerTests
             content.Key.Returns(item.contentKey);
             content.PublisherId.Returns(item.publisherId);
             return content;
-        });
+        }).ToList(); // the same instances every time, as Umbraco sends
         return new ContentPublishedNotification(contents, new EventMessages());
+    }
+
+    /// <summary>Sends both notifications with the same content, as Umbraco does when content is really published.</summary>
+    private static async Task PublishAsync(World world, ContentPublishedNotification published)
+    {
+        foreach (var content in published.PublishedEntities)
+        {
+            world.Handler.Handle(new ContentPublishingNotification(content, new EventMessages()));
+        }
+
+        await world.Handler.HandleAsync(published, CancellationToken.None);
     }
 
     private static ContentLockOverview Locks(params (Guid contentKey, User lockedBy)[] locks) =>
@@ -102,7 +113,7 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld(unlockOnPublish: false);
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Alice)));
 
-        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Alice.Id)));
 
         await world.Service.DidNotReceive().GetLockOverviewAsync();
         await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
@@ -116,7 +127,7 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld();
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Alice)));
 
-        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Alice.Id)));
 
         await world.Service.Received(1).UnlockContentAsync(page, Alice.Key);
         await world.HubAll.Received(1).RemoveLocksToClients(
@@ -129,7 +140,7 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld();
         world.Service.GetLockOverviewAsync().Returns(Locks((Guid.NewGuid(), Alice)));
 
-        await world.Handler.HandleAsync(Published((Guid.NewGuid(), Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((Guid.NewGuid(), Alice.Id)));
 
         await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await world.HubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
@@ -145,9 +156,9 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld();
         world.Service.GetLockOverviewAsync().Returns(Locks((parent, Alice), (childLockedByBob, Bob)));
 
-        await world.Handler.HandleAsync(
-            Published((parent, Alice.Id), (childLockedByBob, Alice.Id)),
-            CancellationToken.None);
+        await PublishAsync(
+            world,
+            Published((parent, Alice.Id), (childLockedByBob, Alice.Id)));
 
         await world.Service.Received(1).UnlockContentAsync(parent, Alice.Key);
         await world.Service.DidNotReceive().UnlockContentAsync(childLockedByBob, Arg.Any<Guid>());
@@ -162,7 +173,7 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld();
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Bob)));
 
-        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Alice.Id)));
 
         await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await world.HubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
@@ -176,7 +187,7 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld();
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Bob)));
 
-        await world.Handler.HandleAsync(Published((page, Bob.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Bob.Id)));
 
         await world.Service.Received(1).UnlockContentAsync(page, Bob.Key);
     }
@@ -189,8 +200,8 @@ public class ContentPublishedNotificationHandlerTests
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Alice)));
 
         // No publisher id at all, and a publisher id that does not resolve to a user
-        await world.Handler.HandleAsync(Published((page, null)), CancellationToken.None);
-        await world.Handler.HandleAsync(Published((page, 999)), CancellationToken.None);
+        await PublishAsync(world, Published((page, null)));
+        await PublishAsync(world, Published((page, 999)));
 
         await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await world.HubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
@@ -205,7 +216,7 @@ public class ContentPublishedNotificationHandlerTests
         world.Service.GetLockOverviewAsync().Returns(Locks((failing, Alice), (ok, Alice)));
         world.Service.UnlockContentAsync(failing, Alice.Key).ThrowsAsync(new InvalidOperationException("db down"));
 
-        await world.Handler.HandleAsync(Published((failing, Alice.Id), (ok, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((failing, Alice.Id), (ok, Alice.Id)));
 
         await world.Service.Received(1).UnlockContentAsync(ok, Alice.Key);
         await world.HubAll.Received(1).RemoveLocksToClients(
@@ -219,11 +230,25 @@ public class ContentPublishedNotificationHandlerTests
         var world = CreateWorld(unlockOnPublish: false);
         world.Service.GetLockOverviewAsync().Returns(Locks((page, Alice)));
 
-        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Alice.Id)));
         await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
 
         world.Options.UnlockOnPublish = true;
-        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+        await PublishAsync(world, Published((page, Alice.Id)));
         await world.Service.Received(1).UnlockContentAsync(page, Alice.Key);
+    }
+
+    [Fact]
+    public async Task WhenContentWasNotReallyPublished_KeepsTheLock()
+    {
+        // A sort, or republishing a parent, sends only the published notification, with the last publisher's id (#198)
+        var page = Guid.NewGuid();
+        var world = CreateWorld();
+        world.Service.GetLockOverviewAsync().Returns(Locks((page, Alice)));
+
+        await world.Handler.HandleAsync(Published((page, Alice.Id)), CancellationToken.None);
+
+        await world.Service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await world.HubAll.DidNotReceive().RemoveLocksToClients(Arg.Any<IEnumerable<Guid>>());
     }
 }
