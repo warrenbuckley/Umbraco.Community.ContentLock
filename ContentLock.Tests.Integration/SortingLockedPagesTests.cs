@@ -32,7 +32,7 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
     {
         var services = await StartWithUnlockOnPublishAsync();
         var contentService = services.GetRequiredService<IContentService>();
-        var (page, sibling) = CreateTwoPublishedPages(services);
+        var (page, sibling) = await CreateTwoPublishedPagesAsync(services);
         var someoneElse = await UserIdAsync(services, "emma@hackmakedo.com");
 
         using var scope = services.CreateScope();
@@ -54,7 +54,7 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
     {
         var services = await StartWithUnlockOnPublishAsync();
         var contentService = services.GetRequiredService<IContentService>();
-        var (page, _) = CreateTwoPublishedPages(services);
+        var (page, _) = await CreateTwoPublishedPagesAsync(services);
 
         using var scope = services.CreateScope();
         var contentLockService = scope.ServiceProvider.GetRequiredService<IContentLockService>();
@@ -73,7 +73,7 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
     }
 
     /// <summary>Creates a folder with two pages in it, both last published by the editor.</summary>
-    private static (IContent Page, IContent Sibling) CreateTwoPublishedPages(IServiceProvider services)
+    private static async Task<(IContent Page, IContent Sibling)> CreateTwoPublishedPagesAsync(IServiceProvider services)
     {
         var contentService = services.GetRequiredService<IContentService>();
         var contentTypeService = services.GetRequiredService<IContentTypeService>();
@@ -82,11 +82,11 @@ public class SortingLockedPagesTests : IClassFixture<ContentLockSiteFactory>
         const string alias = "sortTestPage";
         if (contentTypeService.Get(alias) is null)
         {
-            contentTypeService.Save(new ContentType(services.GetRequiredService<IShortStringHelper>(), Umbraco.Cms.Core.Constants.System.Root)
+            (await contentTypeService.CreateAsync(new ContentType(services.GetRequiredService<IShortStringHelper>(), Umbraco.Cms.Core.Constants.System.Root)
             {
                 Alias = alias,
                 Name = "Sort test page",
-            });
+            }, EditorKey)).Success.Should().BeTrue();
         }
 
         var folder = CreatePublished("Sort test folder", Umbraco.Cms.Core.Constants.System.Root);
