@@ -12,6 +12,7 @@ public class ContentLockNotificationComposer : IComposer
     {
         builder.AddNotificationAsyncHandler<ContentMovingToRecycleBinNotification, ContentMovingToRecycleBinHandler>();
         builder.AddNotificationAsyncHandler<ContentDeletingNotification, ContentDeletingNotificationHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, ContentPublishedNotificationHandler>();
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, ContentPublishedNotificationHandler>();
     }
 }

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using ContentLock.Interfaces;
 using ContentLock.Options;
 using ContentLock.SignalR;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 
@@ -21,9 +24,21 @@ namespace ContentLock.Notifications;
 /// The publisher is read from <see cref="Umbraco.Cms.Core.Models.IContent.PublisherId"/> rather than
 /// the current backoffice user, because Umbraco runs some publishes in the background with no HTTP
 /// request (publish with descendants, scheduled publishing).
+/// <para>
+/// Umbraco also sends <see cref="ContentPublishedNotification"/> for content nobody published: pages moved by a sort,
+/// and published descendants of a page that goes back online. Their PublisherId is still whoever published them last,
+/// so they must be ignored (#198). Only content that is really being published gets a
+/// <see cref="ContentPublishingNotification"/> first, so this remembers which content that was.
+/// </para>
 /// </remarks>
-public class ContentPublishedNotificationHandler : INotificationAsyncHandler<ContentPublishedNotification>
+public class ContentPublishedNotificationHandler :
+    INotificationHandler<ContentPublishingNotification>,
+    INotificationAsyncHandler<ContentPublishedNotification>
 {
+    // Umbraco sends the same IContent instance in both notifications. Static, as each notification gets a new handler.
+    // Entries go away with their content, so a publish that is cancelled or fails leaves nothing behind.
+    private static readonly ConditionalWeakTable<IContent, object> BeingPublished = new();
+
     private readonly IContentLockService _contentLockService;
     private readonly IHubContext<ContentLockHub, IContentLockHubEvents> _contentLockHubContext;
     private readonly IUserIdKeyResolver _userIdKeyResolver;
@@ -44,8 +59,20 @@ public class ContentPublishedNotificationHandler : INotificationAsyncHandler<Con
         _logger = logger;
     }
 
+    public void Handle(ContentPublishingNotification notification)
+    {
+        foreach (var content in notification.PublishedEntities)
+        {
+            BeingPublished.AddOrUpdate(content, content.Key);
+        }
+    }
+
     public async Task HandleAsync(ContentPublishedNotification notification, CancellationToken cancellationToken)
     {
+        // Remove() is true only for content that was really published. Done before checking the option, so nothing is left
+        // over if the option is turned on later.
+        var published = notification.PublishedEntities.Where(BeingPublished.Remove).ToList();
+
         if (_options.CurrentValue.UnlockOnPublish is false)
         {
             return;
@@ -53,7 +80,7 @@ public class ContentPublishedNotificationHandler : INotificationAsyncHandler<Con
 
         // Content key -> id of the user who published it
         var publisherIdByContentKey = new Dictionary<Guid, int?>();
-        foreach (var content in notification.PublishedEntities)
+        foreach (var content in published)
         {
             publisherIdByContentKey[content.Key] = content.PublisherId;
         }
