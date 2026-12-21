@@ -5,9 +5,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
+using Umbraco.Cms.Infrastructure.HostedServices;
 
 namespace ContentLock.Tests.Integration;
 
@@ -33,14 +33,19 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
         }));
 
-        // Umbraco's timed background jobs write to the database whenever they like. On SQLite that can make one of Umbraco's
-        // own transactions in a test fail and retry for minutes. Tests that need a job run it themselves.
+        // Umbraco's background work (timed jobs and search indexing) uses the database and caches at any moment, which can
+        // break a test: a content type it just created goes missing from the cache, or a save waits minutes for SQLite.
+        // No test needs it to run by itself; a test that needs a job runs it.
+        Type[] backgroundWork =
+        [
+            typeof(RecurringBackgroundJobHostedServiceRunner),
+            typeof(DistributedBackgroundJobHostedService),
+            typeof(QueuedHostedService),
+        ];
         builder.ConfigureTestServices(services =>
         {
             foreach (var service in services
-                .Where(d => d.ServiceType == typeof(IHostedService)
-                    && (d.ImplementationType == typeof(RecurringBackgroundJobHostedServiceRunner)
-                        || d.ImplementationType == typeof(DistributedBackgroundJobHostedService)))
+                .Where(d => d.ServiceType == typeof(IHostedService) && backgroundWork.Contains(d.ImplementationType))
                 .ToList())
             {
                 services.Remove(service);
@@ -62,36 +67,22 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// Starts the site and waits until Umbraco is running and every package's migration plan has finished, including the
-    /// starter kit's, which adds content types: a test that changes content types at the same time can fail.
-    /// (Umbraco reports RuntimeLevel.Run while unattended package migrations are still running.)
+    /// Starts the site and waits until Umbraco has finished starting up. Umbraco reports RuntimeLevel.Run while it is still
+    /// running package migrations, publishing the starter kit's pages and rebuilding caches in the background. A test that
+    /// runs at the same time can fail, for example because a content type it created is missing from the cache.
     /// </summary>
     public async Task<IServiceProvider> StartAsync()
     {
         var services = Services; // starts the host
+        var startUp = services.GetServices<IHostedService>().OfType<BackgroundService>()
+            .Single(x => x.GetType().Name == "UnattendedUpgradeBackgroundService");
+        await startUp.ExecuteTask!.WaitAsync(TimeSpan.FromMinutes(3));
+
         var runtime = services.GetRequiredService<IRuntimeState>();
-        var keyValues = services.GetRequiredService<IKeyValueService>();
-        var plans = services.GetRequiredService<PackageMigrationPlanCollection>().ToList();
-        List<string> Unfinished() => plans
-            .Where(plan => keyValues.GetValue(Umbraco.Cms.Core.Constants.Conventions.Migrations.KeyValuePrefix + plan.Name) != plan.FinalState)
-            .Select(plan => plan.Name)
-            .ToList();
-
-        var deadline = DateTime.UtcNow.AddMinutes(3);
-        while (runtime.Level != RuntimeLevel.Run || Unfinished().Count > 0)
+        if (runtime.Level != RuntimeLevel.Run)
         {
-            if (runtime.Level == RuntimeLevel.BootFailed)
-            {
-                throw new InvalidOperationException("The site failed to boot (see the log above).", runtime.BootFailedException);
-            }
-
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException(
-                    $"The site didn't finish starting: runtime level {runtime.Level}, unfinished migration plans: {string.Join(", ", Unfinished())}.");
-            }
-
-            await Task.Delay(250);
+            throw new InvalidOperationException(
+                $"The site failed to start (see the log above). Runtime level: {runtime.Level}.", runtime.BootFailedException);
         }
 
         return services;
