@@ -57,6 +57,46 @@ This prevents any accidental saves or publishes while another editor is working.
 
 ---
 
+## Enforced on the Server
+
+Hiding actions only covers the page an editor has open. The server also checks the lock whenever a page is about to change, so bulk actions, the Management API and AI tools that edit as a backoffice user (for example over MCP) follow the same rules.
+
+If someone else has locked the page, the change is refused and the editor sees who holds the lock, for example: *"Can't publish: 'About us' is locked by Sam."* This applies to everyone, including administrators and users with the [Unlocker permission](/permissions/), who need to unlock the page first.
+
+| Change | When someone else has locked the page | When a page below it is locked |
+|---|---|---|
+| Save, publish, roll back | Refused | Allowed |
+| Unpublish | Refused | Allowed, with a warning that the locked pages are now offline too |
+| Publish with descendants | Refused | The locked page, and any pages below it, are skipped. The rest are published and the editor is told which pages were locked. |
+| Move, move to Recycle Bin, delete | Refused | Refused |
+| Sort | Allowed | Allowed |
+
+A locked page can still be copied, because that doesn't change it.
+
+### Changes made without a signed-in user
+
+- **Scheduled publishing is never stopped.** If a locked page is due to be published or unpublished, it goes ahead and a warning is logged.
+- **Imports, deployments and other background code** are allowed by default, and a warning is logged. To stop these too, turn on `BlockBackgroundCode`. Deleting a locked page, or moving it to the Recycle Bin, is always refused.
+
+```json
+{
+  "ContentLock": {
+    "Enforcement": {
+      "Enable": true,
+      "BlockBackgroundCode": false
+    }
+  }
+}
+```
+
+Both settings are applied without a restart. With `Enable` set to `false`, a locked page is still protected from being deleted or moved to the Recycle Bin, but other changes are only hidden in the backoffice.
+
+:::caution[Integrations using the Management API]
+An integration that signs in with its own API user counts as another user, so it can't change pages that editors have locked. Make sure it can handle a refused change, for example by trying again later.
+:::
+
+---
+
 ## Unlocking a Node
 
 **If you hold the lock:**
@@ -73,12 +113,12 @@ The unlock is broadcast to all connected editors instantly — the node becomes 
 
 Nodes are automatically unlocked in the following situations:
 
-- **Content deleted** — when a locked node is permanently deleted, the lock is removed.
-- **Moved to Recycle Bin** — when a locked node is trashed, the lock is removed.
+- **Content deleted** — when you permanently delete a node, your locks on it and on pages below it are removed.
+- **Moved to Recycle Bin** — when you trash a node, your locks on it and on pages below it are removed.
 - **Published** *(opt-in)* — when `UnlockOnPublish` is enabled, publishing a node you have locked removes your lock. See [Unlock on publish](#unlock-on-publish) below.
 
 :::caution
-If a user who does *not* hold the lock tries to delete a locked node, the operation is **cancelled** and an error is shown. Only the lock holder or a user with the Unlocker permission can delete a locked node.
+If a user who does *not* hold the lock tries to delete a locked node, or a page above it, the operation is **cancelled** and an error is shown. Only the lock holder can delete a locked node. A user with the Unlocker permission has to unlock it first.
 :::
 
 ### Unlock on publish
@@ -100,7 +140,7 @@ A lock is only removed when **the editor who published the page is the editor ho
 | Scenario | What happens |
 |---|---|
 | You publish a page you have locked | Your lock is removed. |
-| You publish a branch (with descendants) | Your locks on pages in that branch are removed. Pages locked by other editors stay locked, even though their changes were published. |
+| You publish a branch (with descendants) | Your locks on the published pages in that branch are removed. Pages locked by other editors are skipped and stay locked. |
 | A scheduled publish runs | Umbraco publishes as the editor who last saved the page. If that editor holds the lock, it is removed; a lock taken by someone else since then is kept. |
 
 :::note

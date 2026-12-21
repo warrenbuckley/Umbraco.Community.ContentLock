@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using ContentLock.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Infrastructure.BackgroundJobs;
 
 namespace ContentLock.Tests.Integration;
 
@@ -31,6 +33,20 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
         }));
 
+        // Umbraco's timed background jobs write to the database whenever they like. On SQLite that can make one of Umbraco's
+        // own transactions in a test fail and retry for minutes. Tests that need a job run it themselves.
+        builder.ConfigureTestServices(services =>
+        {
+            foreach (var service in services
+                .Where(d => d.ServiceType == typeof(IHostedService)
+                    && (d.ImplementationType == typeof(RecurringBackgroundJobHostedServiceRunner)
+                        || d.ImplementationType == typeof(DistributedBackgroundJobHostedService)))
+                .ToList())
+            {
+                services.Remove(service);
+            }
+        });
+
         // Lets a test hold one request at its user lookup (UserLookupPause); does nothing unless a test arms it
         builder.ConfigureTestServices(services =>
         {
@@ -46,7 +62,8 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// Starts the site and waits until Umbraco is running and ContentLock's migration plan has finished.
+    /// Starts the site and waits until Umbraco is running and every package's migration plan has finished, including the
+    /// starter kit's, which adds content types: a test that changes content types at the same time can fail.
     /// (Umbraco reports RuntimeLevel.Run while unattended package migrations are still running.)
     /// </summary>
     public async Task<IServiceProvider> StartAsync()
@@ -54,11 +71,14 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
         var services = Services; // starts the host
         var runtime = services.GetRequiredService<IRuntimeState>();
         var keyValues = services.GetRequiredService<IKeyValueService>();
-        var plan = new ContentLockMigrationPlan();
-        var stateKey = Umbraco.Cms.Core.Constants.Conventions.Migrations.KeyValuePrefix + plan.Name;
+        var plans = services.GetRequiredService<PackageMigrationPlanCollection>().ToList();
+        List<string> Unfinished() => plans
+            .Where(plan => keyValues.GetValue(Umbraco.Cms.Core.Constants.Conventions.Migrations.KeyValuePrefix + plan.Name) != plan.FinalState)
+            .Select(plan => plan.Name)
+            .ToList();
 
         var deadline = DateTime.UtcNow.AddMinutes(3);
-        while (runtime.Level != RuntimeLevel.Run || keyValues.GetValue(stateKey) != plan.FinalState)
+        while (runtime.Level != RuntimeLevel.Run || Unfinished().Count > 0)
         {
             if (runtime.Level == RuntimeLevel.BootFailed)
             {
@@ -68,7 +88,7 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
             if (DateTime.UtcNow > deadline)
             {
                 throw new TimeoutException(
-                    $"The site didn't finish starting: runtime level {runtime.Level}, ContentLock migration state '{keyValues.GetValue(stateKey)}', expected '{plan.FinalState}'.");
+                    $"The site didn't finish starting: runtime level {runtime.Level}, unfinished migration plans: {string.Join(", ", Unfinished())}.");
             }
 
             await Task.Delay(250);

@@ -14,7 +14,8 @@ ContentLock uses a SignalR hub (`ContentLockHub`) mounted at `/umbraco/ContentLo
 | `ReceiveLatestContentLocks` | When a client first connects | `ContentLockOverviewItem[]` — full list of current locks |
 | `AddLockToClients` | When any editor locks a node | `ContentLockOverviewItem` — the new lock |
 | `RemoveLockToClients` | When a single node is unlocked | `Guid` — the content key of the unlocked node |
-| `RemoveLocksToClients` | When bulk unlock is performed | `Guid[]` — the content keys of unlocked nodes |
+| `RemoveLocksToClients` | When several nodes are unlocked at once, such as a bulk unlock, or when a locked node is deleted or trashed | `Guid[]` — the content keys of unlocked nodes |
+| `ReceiveSkippedLockedPages` | Sent to a specific user when background work they started, such as publishing with descendants, skipped pages locked by someone else | `ContentLockOverviewItem[]` — the locks on the skipped pages |
 | `RemoveAllLocksToClients` | E2E test cleanup only | *(no payload)* — instructs all clients to clear all locks |
 
 ---

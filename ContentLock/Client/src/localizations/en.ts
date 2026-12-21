@@ -35,7 +35,10 @@ export default {
         notLockedHeader: 'Page not locked',
         notLockedMessage: 'This page isn\'t locked, so there is nothing to unlock.',
         bulkUnlockDeniedHeader: 'Can\'t unlock pages',
-        bulkUnlockDeniedMessage: 'You need the Unlocker permission to unlock pages from the dashboard.'
+        bulkUnlockDeniedMessage: 'You need the Unlocker permission to unlock pages from the dashboard.',
+        pagesSkippedHeader: 'Locked pages skipped',
+        pagesSkippedMessage: 'These pages weren\'t changed, as someone else has locked them: {0}. Pages below them may have been skipped too.',
+        pagesSkippedItem: '{0} (locked by {1})'
     },
     contentLockPermission: {
         group: 'Content Lock', // TODO: Currently not used in Umbraco but added for future use

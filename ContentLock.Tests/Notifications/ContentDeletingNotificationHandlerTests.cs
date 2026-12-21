@@ -2,10 +2,13 @@ using Xunit;
 using ContentLock.Interfaces;
 using ContentLock.Models.Backoffice;
 using ContentLock.Notifications;
+using ContentLock.Options;
+using ContentLock.Services;
 using ContentLock.SignalR;
 using FluentAssertions;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
@@ -50,11 +53,15 @@ public class ContentDeletingNotificationHandlerTests
         var accessor = Substitute.For<IBackOfficeSecurityAccessor>();
         accessor.BackOfficeSecurity.Returns(backOfficeSecurity);
 
-        var handler = new ContentDeletingNotificationHandler(
+        var options = Substitute.For<IOptionsMonitor<ContentLockOptions>>();
+        options.CurrentValue.Returns(new ContentLockOptions());
+
+        var handler = new ContentDeletingNotificationHandler(new ContentLockEnforcer(
             contentLockService,
             hubContext,
             accessor,
-            NullLogger<ContentMovingToRecycleBinHandler>.Instance);
+            options,
+            NullLogger<ContentLockEnforcer>.Instance));
 
         return (handler, contentLockService, hubAllClients);
     }
@@ -63,6 +70,7 @@ public class ContentDeletingNotificationHandlerTests
     {
         var content = Substitute.For<IContent>();
         content.Key.Returns(key);
+        content.HasIdentity.Returns(true);
         return content;
     }
 
@@ -73,25 +81,14 @@ public class ContentDeletingNotificationHandlerTests
         return notification;
     }
 
-    private static ContentLockOverview EmptyOverview() =>
-        new() { TotalResults = 0, Items = [] };
-
-    private static ContentLockOverview OverviewWithLock(Guid contentKey, Guid lockedByUserKey) =>
-        new()
-        {
-            TotalResults = 1,
-            Items =
-            [
-                new ContentLockOverviewItem
-                {
-                    Key = contentKey,
-                    NodeName = "Home",
-                    ContentType = "home",
-                    CheckedOutBy = "Some User",
-                    CheckedOutByKey = lockedByUserKey,
-                }
-            ]
-        };
+    private static ContentLockOverviewItem Lock(Guid contentKey, Guid lockedByUserKey, string pageName = "Home") => new()
+    {
+        Key = contentKey,
+        NodeName = pageName,
+        ContentType = "page",
+        CheckedOutBy = "Some User",
+        CheckedOutByKey = lockedByUserKey,
+    };
 
     // ──────────────────────────────────────────────────────────────────────────
     // Tests
@@ -104,7 +101,7 @@ public class ContentDeletingNotificationHandlerTests
         var contentKey = Guid.NewGuid();
         var (handler, service, hubAll) = CreateHandler(userKey);
 
-        service.GetLockOverviewAsync().Returns(EmptyOverview());
+        service.HasLocks();
 
         var notification = CreateNotification(CreateContentItem(contentKey));
         await handler.HandleAsync(notification, CancellationToken.None);
@@ -122,7 +119,7 @@ public class ContentDeletingNotificationHandlerTests
         var (handler, service, hubAll) = CreateHandler(userKey);
 
         // The item being deleted is locked by the SAME user doing the deleting
-        service.GetLockOverviewAsync().Returns(OverviewWithLock(contentKey, lockedByUserKey: userKey));
+        service.HasLocks(Lock(contentKey, lockedByUserKey: userKey));
 
         var notification = CreateNotification(CreateContentItem(contentKey));
         await handler.HandleAsync(notification, CancellationToken.None);
@@ -147,7 +144,7 @@ public class ContentDeletingNotificationHandlerTests
         var (handler, service, hubAll) = CreateHandler(currentUserKey);
 
         // The item is locked by a DIFFERENT user
-        service.GetLockOverviewAsync().Returns(OverviewWithLock(contentKey, lockedByUserKey: otherUserKey));
+        service.HasLocks(Lock(contentKey, lockedByUserKey: otherUserKey));
 
         var notification = CreateNotification(CreateContentItem(contentKey));
         await handler.HandleAsync(notification, CancellationToken.None);
@@ -172,7 +169,7 @@ public class ContentDeletingNotificationHandlerTests
         var (handler, service, hubAll) = CreateHandler(userKey);
 
         // Only one of the two items is locked (by the current user)
-        service.GetLockOverviewAsync().Returns(OverviewWithLock(lockedKey, lockedByUserKey: userKey));
+        service.HasLocks(Lock(lockedKey, lockedByUserKey: userKey));
 
         var notification = CreateNotification(
             CreateContentItem(lockedKey),
@@ -185,7 +182,7 @@ public class ContentDeletingNotificationHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenMultipleItems_OneMixedLock_CancelsForLockedByOtherButUnlocksOwn()
+    public async Task HandleAsync_WhenMultipleItems_OneMixedLock_CancelsAndKeepsOwnLock()
     {
         var userKey = Guid.NewGuid();
         var otherUserKey = Guid.NewGuid();
@@ -193,29 +190,7 @@ public class ContentDeletingNotificationHandlerTests
         var otherLockedKey = Guid.NewGuid();
         var (handler, service, hubAll) = CreateHandler(userKey);
 
-        service.GetLockOverviewAsync().Returns(new ContentLockOverview
-        {
-            TotalResults = 2,
-            Items =
-            [
-                new ContentLockOverviewItem
-                {
-                    Key = ownLockedKey,
-                    NodeName = "Own Page",
-                    ContentType = "page",
-                    CheckedOutBy = "Current User",
-                    CheckedOutByKey = userKey,
-                },
-                new ContentLockOverviewItem
-                {
-                    Key = otherLockedKey,
-                    NodeName = "Other Page",
-                    ContentType = "page",
-                    CheckedOutBy = "Other User",
-                    CheckedOutByKey = otherUserKey,
-                },
-            ]
-        });
+        service.HasLocks(Lock(ownLockedKey, userKey, "Own Page"), Lock(otherLockedKey, otherUserKey, "Other Page"));
 
         var notification = CreateNotification(
             CreateContentItem(ownLockedKey),
@@ -225,8 +200,13 @@ public class ContentDeletingNotificationHandlerTests
         // Cancelled because one item is locked by another user
         notification.Cancel.Should().BeTrue();
 
-        // Own lock is released even though the overall operation is cancelled
-        await service.Received(1).UnlockContentAsync(ownLockedKey, userKey);
-        await service.DidNotReceive().UnlockContentAsync(otherLockedKey, Arg.Any<Guid>());
+        // Nothing is deleted, so the user keeps their own lock too
+        await service.DidNotReceive().UnlockContentAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }
+}
+
+internal static class ContentLockServiceSubstituteExtensions
+{
+    public static void HasLocks(this IContentLockService service, params ContentLockOverviewItem[] locks) =>
+        service.GetLocksAsync(Arg.Any<IReadOnlySet<Guid>>(), Arg.Any<bool>()).Returns(locks);
 }

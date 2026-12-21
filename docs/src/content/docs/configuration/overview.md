@@ -14,6 +14,10 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
   "ContentLock": {
     "SignalRClientLogLevel": "Info",
     "UnlockOnPublish": false,
+    "Enforcement": {
+      "Enable": true,
+      "BlockBackgroundCode": false
+    },
     "LockLimit": {
       "MaxLocksPerUser": 0,
       "WhenLimitReached": "Reject"
@@ -55,6 +59,15 @@ All ContentLock settings live under the `ContentLock` key in `appsettings.json`.
 |---|---|---|---|---|
 | `SignalRClientLogLevel` | `string` | `"Info"` | ❌ No | Log level for the SignalR JavaScript client. Valid values: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, `None`. Requires a page reload to take effect. |
 | `UnlockOnPublish` | `bool` | `false` | ✅ Yes | Remove a lock when the locked content is published by the editor holding the lock. Locks held by other editors are kept. See [Unlock on publish](/features/content-locking/#unlock-on-publish). |
+
+---
+
+### Enforcement
+
+| Option | Type | Default | Reactive | Description |
+|---|---|---|---|---|
+| `Enforcement.Enable` | `bool` | `true` | ✅ Yes | Stop backoffice users changing a page someone else has locked, including through bulk actions and the Management API. Deleting a locked page or moving it to the Recycle Bin is always stopped. See [Enforced on the server](/features/content-locking/#enforced-on-the-server). |
+| `Enforcement.BlockBackgroundCode` | `bool` | `false` | ✅ Yes | Also stop code that runs with no signed-in user, such as imports and deployments. When off, these changes are allowed and a warning is logged. Scheduled publishing is never stopped. |
 
 ---
 

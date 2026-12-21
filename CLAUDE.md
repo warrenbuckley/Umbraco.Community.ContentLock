@@ -63,7 +63,8 @@
 - **`ContentLockApiController`** — Versioned Umbraco backoffice API (`/umbraco/api/contentlock/v1/`). Endpoints: `GET Lock/{key}`, `GET Unlock/{key}`, `POST BulkUnlock`. After each operation, broadcasts the change via SignalR to all connected clients.
 - **`ContentLockHub`** — SignalR hub (route: `/umbraco/ContentLockHub`). Tracks connected users with a `ConcurrentDictionary<Guid, ConcurrentHashSet<string>>` (one user can have multiple tabs/connections). On connect, sends the caller the current lock list, connected user list, and current options. Uses `IOptionsMonitor` to reactively push option changes to all clients.
 - **`IsLockedFlagProvider`** — Implements `IFlagProvider` to attach a `Umbraco.ContentLock.Locked` flag to `DocumentTreeItemResponseModel`, `DocumentCollectionResponseModel`, and `DocumentItemResponseModel`. Used by the frontend to show visual lock indicators.
-- **Notification Handlers** — `ContentDeletingNotificationHandler` and `ContentMovingToRecycleBinHandler` auto-unlock items when they are deleted or moved to the recycle bin (cancels the operation if a different user tries to delete a locked item).
+- **`ContentLockEnforcer`** — The rules for changing locked content on the server (#193). Cancels Umbraco's save/publish/unpublish/move/rollback/delete/trash notifications when someone else holds the lock. Sorting is always allowed. The notification handlers (`LockedContentNotificationHandler`, `ContentDeletingNotificationHandler`, `ContentMovingToRecycleBinHandler`) are thin and only call it; deleting and trashing also release the user's own locks.
+- **Background work** — `UserAwareLongRunningOperationService` remembers who started a background operation (publish with descendants), so locks apply to it, and tells that user which pages were skipped. `ScheduledPublishingJobProxy` marks scheduled publishing, which locks never stop. Both wrap Umbraco's own services.
 - **`ContentLockMigrationPlan`** — `PackageMigrationPlan` with three steps: create the DB table, add the `ContentLock.Unlocker` permission to the Administrators user group, add the `ContentLock.Lock` permission to every existing user group.
 - **`ContentLockOptions`** — Bound to the `ContentLock` appsettings section. Supports reactive updates via `IOptionsMonitor`.
 
@@ -154,6 +155,7 @@ SignalR events (server → client):
 | `AddLockToClients` | When a node is locked | `ContentLockOverviewItem` |
 | `RemoveLockToClients` | When a single node is unlocked | `Guid` (content key) |
 | `RemoveLocksToClients` | Bulk unlock | `Guid[]` |
+| `ReceiveSkippedLockedPages` | To one user, when background work they started skipped locked pages | `ContentLockOverviewItem[]` |
 | `RemoveAllLocksToClients` | E2E test cleanup only | (none) |
 | `UserConnected` | New user connects | `Guid` (user key) |
 | `UserDisconnected` | User disconnects (all tabs) | `Guid` (user key) |
@@ -165,6 +167,10 @@ SignalR events (server → client):
 ```json
 "ContentLock": {
   "SignalRClientLogLevel": "Info",
+  "Enforcement": {
+    "Enable": true,
+    "BlockBackgroundCode": false
+  },
   "OnlineUsers": {
     "Enable": true,
     "Sounds": {
@@ -176,7 +182,7 @@ SignalR events (server → client):
 }
 ```
 
-`OnlineUsers.Enable` and `OnlineUsers.Sounds.*` are **reactively applied** without a restart (via `IOptionsMonitor` → SignalR push). `SignalRClientLogLevel` requires a page reload since the SignalR JS client is already initialized.
+`Enforcement.*`, `OnlineUsers.Enable` and `OnlineUsers.Sounds.*` are **reactively applied** without a restart (via `IOptionsMonitor` → SignalR push). `SignalRClientLogLevel` requires a page reload since the SignalR JS client is already initialized.
 
 ## Permissions
 
