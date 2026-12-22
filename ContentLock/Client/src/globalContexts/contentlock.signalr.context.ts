@@ -11,6 +11,8 @@ import { SignalrLogger } from "./signalr.logger";
 import { UMB_ACTION_EVENT_CONTEXT, UmbActionEventContext } from "@umbraco-cms/backoffice/action";
 import { UmbRequestReloadStructureForEntityEvent } from "@umbraco-cms/backoffice/entity-action";
 import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
 
 export default class ContentLockSignalrContext extends UmbContextBase
 {
@@ -130,6 +132,8 @@ export default class ContentLockSignalrContext extends UmbContextBase
 
     #eventContext?: UmbActionEventContext;
 
+    #localize = new UmbLocalizationController(this);
+
     constructor(host: UmbControllerHost) {
         super(host, CONTENTLOCK_SIGNALR_CONTEXT);
 
@@ -176,6 +180,21 @@ export default class ContentLockSignalrContext extends UmbContextBase
             console.warn('[Content Lock - SignalR Ctx] Unable to dispatch reload event because UMB_ACTION_EVENT_CONTEXT is not available.');
         }
         
+    }
+
+    /** Tells the user which locked pages were left out of work they started, such as publishing with descendants */
+    async #notifySkippedPages(pages: Array<ContentLockOverviewItem>) {
+        const names = pages.map((page) =>
+            this.#localize.term('contentLockNotification_pagesSkippedItem', page.nodeName, page.checkedOutBy));
+
+        const notificationContext = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+        // Stays until it's closed: publishing can finish long after the user moved on to something else
+        notificationContext?.stay('warning', {
+            data: {
+                headline: this.#localize.term('contentLockNotification_pagesSkippedHeader'),
+                message: this.#localize.term('contentLockNotification_pagesSkippedMessage', this.#localize.list(names)),
+            },
+        });
     }
 
     /**
@@ -234,6 +253,11 @@ export default class ContentLockSignalrContext extends UmbContextBase
                     // Reload tree item - will fetch from server again and thus remove the Locked Flag/Sign info
                     this.#emitReloadTreeEvent(key);
                 }
+            });
+
+            // Sent to this user only, when background work they started had to skip pages someone else has locked
+            this.signalrConnection.on('ReceiveSkippedLockedPages', (pages: Array<ContentLockOverviewItem>) => {
+                this.#notifySkippedPages(pages);
             });
 
             // Purely for E2E tests only SignalR server will send out a 'RemoveAllLocksToClients'

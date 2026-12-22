@@ -30,6 +30,12 @@ public interface IContentLockHubEvents
     public Task RemoveLocksToClients(IEnumerable<Guid> contentKeys);
 
     /// <summary>
+    /// Sent to a user when work they started in the background, such as publishing with descendants, had to skip pages
+    /// that someone else has locked.
+    /// </summary>
+    public Task ReceiveSkippedLockedPages(List<ContentLockOverviewItem> skippedPages);
+
+    /// <summary>
     /// This is used for E2E testing purposes only
     /// Where the ResetContentLocksAsync method will call this to get clients to remove all locks
     /// </summary>

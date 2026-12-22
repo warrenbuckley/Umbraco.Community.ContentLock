@@ -37,6 +37,35 @@ public class ContentLockOptions
     public bool UnlockOnPublish { get; set; } = false;
 
     /// <summary>
+    /// Settings for how locks are enforced on the server
+    /// </summary>
+    public EnforcementOptions Enforcement { get; set; } = new();
+
+    public class EnforcementOptions
+    {
+        /// <summary>
+        /// Stop backoffice users changing a page that someone else has locked, however they do it: bulk actions, the
+        /// Management API or code. Without this, most changes are only hidden in the backoffice.
+        /// By default this is enabled.
+        /// </summary>
+        /// <remarks>
+        /// Deleting a locked page or moving it to the recycle bin is always stopped, even when this is disabled.
+        /// This setting is reactively applied without restart.
+        /// </remarks>
+        public bool Enable { get; set; } = true;
+
+        /// <summary>
+        /// Also stop code that runs with no signed-in backoffice user, such as imports and deployments.
+        /// By default this is disabled: these changes are allowed, and a warning is logged.
+        /// </summary>
+        /// <remarks>
+        /// Scheduled publishing is never stopped, as Umbraco would drop the schedule.
+        /// This setting is reactively applied without restart.
+        /// </remarks>
+        public bool BlockBackgroundCode { get; set; } = false;
+    }
+
+    /// <summary>
     /// Settings to limit how many pages a single user can have locked at the same time
     /// </summary>
     public LockLimitOptions LockLimit { get; set; } = new();

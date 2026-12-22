@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using ContentLock.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Infrastructure.BackgroundJobs;
+using Umbraco.Cms.Infrastructure.HostedServices;
 
 namespace ContentLock.Tests.Integration;
 
@@ -31,6 +33,25 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
         }));
 
+        // Umbraco's background work (timed jobs and search indexing) uses the database and caches at any moment, which can
+        // break a test: a content type it just created goes missing from the cache, or a save waits minutes for SQLite.
+        // No test needs it to run by itself; a test that needs a job runs it.
+        Type[] backgroundWork =
+        [
+            typeof(RecurringBackgroundJobHostedServiceRunner),
+            typeof(DistributedBackgroundJobHostedService),
+            typeof(QueuedHostedService),
+        ];
+        builder.ConfigureTestServices(services =>
+        {
+            foreach (var service in services
+                .Where(d => d.ServiceType == typeof(IHostedService) && backgroundWork.Contains(d.ImplementationType))
+                .ToList())
+            {
+                services.Remove(service);
+            }
+        });
+
         // Lets a test hold one request at its user lookup (UserLookupPause); does nothing unless a test arms it
         builder.ConfigureTestServices(services =>
         {
@@ -46,32 +67,22 @@ public sealed class ContentLockSiteFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// Starts the site and waits until Umbraco is running and ContentLock's migration plan has finished.
-    /// (Umbraco reports RuntimeLevel.Run while unattended package migrations are still running.)
+    /// Starts the site and waits until Umbraco has finished starting up. Umbraco reports RuntimeLevel.Run while it is still
+    /// running package migrations, publishing the starter kit's pages and rebuilding caches in the background. A test that
+    /// runs at the same time can fail, for example because a content type it created is missing from the cache.
     /// </summary>
     public async Task<IServiceProvider> StartAsync()
     {
         var services = Services; // starts the host
+        var startUp = services.GetServices<IHostedService>().OfType<BackgroundService>()
+            .Single(x => x.GetType().Name == "UnattendedUpgradeBackgroundService");
+        await startUp.ExecuteTask!.WaitAsync(TimeSpan.FromMinutes(3));
+
         var runtime = services.GetRequiredService<IRuntimeState>();
-        var keyValues = services.GetRequiredService<IKeyValueService>();
-        var plan = new ContentLockMigrationPlan();
-        var stateKey = Umbraco.Cms.Core.Constants.Conventions.Migrations.KeyValuePrefix + plan.Name;
-
-        var deadline = DateTime.UtcNow.AddMinutes(3);
-        while (runtime.Level != RuntimeLevel.Run || keyValues.GetValue(stateKey) != plan.FinalState)
+        if (runtime.Level != RuntimeLevel.Run)
         {
-            if (runtime.Level == RuntimeLevel.BootFailed)
-            {
-                throw new InvalidOperationException("The site failed to boot (see the log above).", runtime.BootFailedException);
-            }
-
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException(
-                    $"The site didn't finish starting: runtime level {runtime.Level}, ContentLock migration state '{keyValues.GetValue(stateKey)}', expected '{plan.FinalState}'.");
-            }
-
-            await Task.Delay(250);
+            throw new InvalidOperationException(
+                $"The site failed to start (see the log above). Runtime level: {runtime.Level}.", runtime.BootFailedException);
         }
 
         return services;

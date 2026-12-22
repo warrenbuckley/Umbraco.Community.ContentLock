@@ -78,6 +78,13 @@ namespace ContentLock.Interfaces
         Task<ContentLockOverview> GetLockOverviewAsync();
 
         /// <summary>
+        /// Gets the locks on the given pages, with who holds them. Pages that aren't locked are left out.
+        /// </summary>
+        /// <param name="contentKeys">The content node keys to check</param>
+        /// <param name="includeDescendants">Whether to include locks on pages anywhere below the given pages</param>
+        Task<IReadOnlyList<ContentLockOverviewItem>> GetLocksAsync(IReadOnlySet<Guid> contentKeys, bool includeDescendants = false);
+
+        /// <summary>
         /// Returns the subset of the provided content keys that are currently locked.
         /// Used in conjunction with FlagProvider to determine which content nodes are locked.
         /// </summary>

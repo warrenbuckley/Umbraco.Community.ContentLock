@@ -20,6 +20,9 @@ namespace ContentLock.Services
 {
     public class ContentLockService : IContentLockService
     {
+        // SQL Server allows 2100 parameters in a query
+        private const int MaxKeysPerQuery = 2000;
+
         private readonly ILogger<ContentLockService> _logger;
         private readonly IScopeProvider _scopeProvider;
         private readonly IUserService _userService;
@@ -130,36 +133,11 @@ namespace ContentLock.Services
                 using (var scope = _scopeProvider.CreateScope(autoComplete: true))
                 {
                     var contentLocks = scope.Database.Fetch<ContentLocks>();
-                    var items = new List<ContentLockOverviewItem>();
-
-                    foreach (var conLock in contentLocks)
-                    {
-                        var contentNode = _entityService.Get(conLock.ContentKey, UmbracoObjectTypes.Document) as IDocumentEntitySlim;
-                        if (contentNode == null)
-                        {
-                            _logger.LogWarning("Content node not found for key {contentKey}", conLock.ContentKey);
-                            continue;
-                        }
-
-                        var user = await _userService.GetAsync(conLock.UserKey);
-                        var userName = user?.Name ?? "Unknown";
-
-                        items.Add(new ContentLockOverviewItem
-                        {
-                            Key = conLock.ContentKey,
-                            NodeName = contentNode.Name ?? "Unknown",
-                            ContentType = contentNode.ContentTypeAlias,
-                            CheckedOutBy = userName,
-                            CheckedOutByKey = conLock.UserKey,
-                            LastEdited = contentNode.UpdateDate,
-                            LockedAtDate = conLock.LockedAtDate
-                        });
-                    }
 
                     return new ContentLockOverview
                     {
                         TotalResults = contentLocks.Count,
-                        Items = items
+                        Items = await ToOverviewItemsAsync(contentLocks)
                     };
                 }
             }
@@ -167,6 +145,72 @@ namespace ContentLock.Services
             {
                 _logger.LogError(ex, "Error getting lock overview");
                 throw new ContentLockException("Error getting lock overview", ex);
+            }
+        }
+
+        /// <summary>Adds the page and user details to locks. Leaves out locks whose page no longer exists.</summary>
+        private async Task<List<ContentLockOverviewItem>> ToOverviewItemsAsync(IEnumerable<ContentLocks> contentLocks)
+        {
+            var items = new List<ContentLockOverviewItem>();
+
+            foreach (var conLock in contentLocks)
+            {
+                var contentNode = _entityService.Get(conLock.ContentKey, UmbracoObjectTypes.Document) as IDocumentEntitySlim;
+                if (contentNode == null)
+                {
+                    _logger.LogWarning("Content node not found for key {contentKey}", conLock.ContentKey);
+                    continue;
+                }
+
+                var user = await _userService.GetAsync(conLock.UserKey);
+                var userName = user?.Name ?? "Unknown";
+
+                items.Add(new ContentLockOverviewItem
+                {
+                    Key = conLock.ContentKey,
+                    NodeName = contentNode.Name ?? "Unknown",
+                    ContentType = contentNode.ContentTypeAlias,
+                    CheckedOutBy = userName,
+                    CheckedOutByKey = conLock.UserKey,
+                    LastEdited = contentNode.UpdateDate,
+                    LockedAtDate = conLock.LockedAtDate
+                });
+            }
+
+            return items;
+        }
+
+        public async Task<IReadOnlyList<ContentLockOverviewItem>> GetLocksAsync(IReadOnlySet<Guid> contentKeys, bool includeDescendants = false)
+        {
+            try
+            {
+                using (var scope = _scopeProvider.CreateScope(autoComplete: true))
+                {
+                    // A page is its own match, plus every page whose path starts with its path if descendants are included
+                    var descendantPath = scope.SqlContext.SqlSyntax.GetConcat("page.path", "',%'");
+                    var sql = includeDescendants
+                        ? $"""
+                           SELECT DISTINCT cl.ContentKey, cl.UserKey, cl.LockedAtDate
+                           FROM {ContentLocks.TableName} cl
+                           INNER JOIN umbracoNode locked ON locked.uniqueId = cl.ContentKey
+                           INNER JOIN umbracoNode page ON page.id = locked.id OR locked.path LIKE {descendantPath}
+                           WHERE page.uniqueId IN (@keys)
+                           """
+                        : $"SELECT * FROM {ContentLocks.TableName} WHERE ContentKey IN (@keys)";
+
+                    var contentLocks = new List<ContentLocks>();
+                    foreach (var keys in contentKeys.Chunk(MaxKeysPerQuery))
+                    {
+                        contentLocks.AddRange(await scope.Database.FetchAsync<ContentLocks>(sql, [new { keys }]));
+                    }
+
+                    return await ToOverviewItemsAsync(contentLocks.DistinctBy(x => x.ContentKey));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting the locks on the provided content keys");
+                throw new ContentLockException("Error getting the locks on the provided content keys", ex);
             }
         }
 
